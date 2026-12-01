@@ -1,0 +1,16 @@
+(function(global){
+'use strict';
+const esc=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+function install(panel,getDb,lineId,refresh){
+ const R=global.LubricaPlantRouteBridge;if(!R)return;
+ const box=document.createElement('section');box.className='meta-card';panel.prepend(box);
+ box.innerHTML='<h3>Маршруты по готовым мероприятиям</h3><p>Только утверждённые операции, прошедшие инженерный контроль. Новые маршруты остаются черновиками. Сроки и ППР задаются штатным мастером; даты и наработку программа не придумывает.</p><div class="candidate-toolbar"><label><input type="checkbox" data-r9route-extend> Дополнять незаблокированные черновики</label><button type="button" class="btn primary" data-r9route-preview>Предпросмотр маршрутов</button><button type="button" class="btn secondary" data-r9route-apply disabled>Создать / дополнить черновики</button><button type="button" class="btn ghost" data-r9route-export disabled>Скачать реестр</button></div><div data-r9route-result role="status"></div>';
+ const q=k=>box.querySelector('[data-r9route-'+k+']'),result=q('result');let report=null,scope='';
+ function invalidate(){report=null;q('apply').disabled=true;q('export').disabled=true;result.textContent='Выполните новый предпросмотр.';}
+ q('extend').onchange=invalidate;
+ q('preview').onclick=()=>{try{scope=lineId();report=R.preview(getDb(),{lineId:scope,extendDrafts:q('extend').checked});q('apply').disabled=!report.ok||!report.summary.create&&!report.summary.extend;q('export').disabled=!report.ok;if(!report.ok){result.textContent=report.errors.join('; ');return}const s=report.summary;result.innerHTML='<p><b>Новых черновиков: '+s.create+' · дополнений: '+s.extend+' · мероприятий: '+s.assigned+'</b></p><p>Готовых без маршрута: '+s.readyUnassigned+' · останется без назначения: '+s.remaining+' · защищённых групп: '+s.deferred+' · замечаний: '+s.notEligible+'</p>'+report.groups.slice(0,30).map(g=>'<div class="candidate-row"><strong>'+esc(g.name)+'</strong><span>'+esc(g.action==='create'?'Создать':'Дополнить')+'</span><span>'+g.addedTaskIds.length+' мер.</span><span>Черновик</span></div>').join('')+report.deferred.slice(0,10).map(g=>'<div><b>'+esc(g.name)+'</b> · '+esc(g.reason)+'</div>').join('')+'<p>Полный перечень групп и причин исключения доступен в реестре. Планирование и активация — в разделе «Маршруты».</p>'; }catch(e){invalidate();result.textContent=e.message;}};
+ q('apply').onclick=()=>{try{if(lineId()!==scope||!report?.ok)throw Error('Охват изменился. Выполните новый предпросмотр.');if(!global.confirm('Создать '+report.summary.create+' и дополнить '+report.summary.extend+' черновиков? Действующие и архивные маршруты, нормы и история не изменятся.'))return;R.commit(report);global.LubricaApp?.refreshFromCore?.();refresh?.();}catch(e){q('apply').disabled=true;result.textContent='Пакет остановлен: '+e.message;}};
+ q('export').onclick=()=>{if(!report?.ok)return;const u=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='LUBRICA_R9_routes_preview.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),200);};
+}
+global.LubricaPlantRouteBridgeUI=Object.freeze({install});
+})(window);

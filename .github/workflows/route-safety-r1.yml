@@ -10,6 +10,8 @@ on:
       - 'qa/plant-completion*.js'
       - 'qa/plant-batch*.js'
       - 'test/test_r9_plant_batch.js'
+      - 'test/test_r9_pass2.js'
+      - 'qa/plant-route-bridge*.js'
       - 'core/state.js'
       - 'components/binding.js'
       - 'rotating/rotating-arrangement.js'

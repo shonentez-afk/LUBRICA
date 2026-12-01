@@ -33,6 +33,7 @@ function install(root,getDb){
   panel.querySelector('[data-r9-csv]').onclick=()=>{const blob=new Blob(['\ufeff',A.csv(report)],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='LUBRICA_R9_candidate_preview.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),200)};
   render();
   global.LubricaPlantBatchUI?.install?.(panel,getDb,report,()=>panel.querySelector('[data-r9-line]')?.value||'',analyze);
+  global.LubricaPlantRouteBridgeUI?.install?.(panel,getDb,()=>panel.querySelector('[data-r9-line]')?.value||'',analyze);
  }
  button.onclick=()=>{const opening=panel.style.display==='none';panel.style.display=opening?'':'none';if(opening)analyze()};
 }

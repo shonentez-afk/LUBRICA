@@ -156,8 +156,9 @@
   }
   function appendCalculatedScheduleHint(task){
     const el=$('#fIntervalHint'),s=task?.schedule||{};if(!el)return;
-    const values=[];if(s.calculatedHours!=null)values.push(s.calculatedHours+' ч');if(s.calculatedDays!=null)values.push(s.calculatedDays+' дн.');if(s.calculatedCalendarMonths!=null)values.push(s.calculatedCalendarMonths+' мес.');if(s.calculatedCalendarMonthsMin!=null&&s.calculatedCalendarMonthsMax!=null)values.push(s.calculatedCalendarMonthsMin+'–'+s.calculatedCalendarMonthsMax+' мес.');
+    const values=[];if(s.calculatedHours!=null)values.push(s.calculatedHours+' ч');if(s.calculatedDays!=null)values.push(s.calculatedDays+' дн.');if(s.calculatedCalendarMonths!=null)values.push(s.calculatedCalendarMonths+' мес.');if(s.calculatedMachineCycles!=null)values.push(s.calculatedMachineCycles+' циклов');if(s.calculatedCalendarMonthsMin!=null&&s.calculatedCalendarMonthsMax!=null)values.push(s.calculatedCalendarMonthsMin+'–'+s.calculatedCalendarMonthsMax+' мес.');
     if(values.length)el.textContent+=(el.textContent?' · ':'')+'Расчёт: '+values.join(s.rule==='whichever_first'?' или (что наступит раньше) ':' / ')+' · проверьте рабочую периодичность.';
+    if(s.firstChangeHours!=null)el.textContent+=' · Первая замена после '+s.firstChangeHours+' ч (отдельно от регулярной периодичности).';
     if(s.analogSuggested?.interval)el.textContent+=' · Предложение аналога: '+s.analogSuggested.interval+' (не утверждено)';
   }
   const calcValue=(calc,key)=>calc&&calc[key]!=null?calc[key]:null;
