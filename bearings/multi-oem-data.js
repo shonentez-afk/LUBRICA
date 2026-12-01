@@ -73,6 +73,7 @@ const nsk6200=Object.freeze({
 // Verified NSK housed-bearing insert and unit data from NSK Online Catalog.
 // Geometry/mass are OEM catalog data only; fixed relubrication grams are not inferred for housed units.
 const nskUC200=Object.freeze({
+  '202':{d:15,D:47,B:31,C:17,massKg:0.2,Cr:12.8,C0r:6.65},
   '204':{d:20,D:47,B:31,massKg:0.17,Cr:12.8,C0r:6.65},'205':{d:25,D:52,B:34.1,massKg:0.20,Cr:14.0,C0r:7.85},
   '206':{d:30,D:62,B:38.1,massKg:0.32,Cr:19.5,C0r:11.3},'207':{d:35,D:72,B:42.9,massKg:0.46,Cr:25.7,C0r:15.3},
   '208':{d:40,D:80,B:49.2,massKg:0.64,Cr:29.1,C0r:17.8},'209':{d:45,D:85,B:49.2,massKg:0.68,Cr:32.5,C0r:20.4},
@@ -93,21 +94,22 @@ const nskUC300=Object.freeze({
   '319':{d:95,D:200,B:103,massKg:8.70,Cr:153,C0r:119},'320':{d:100,D:215,B:108,massKg:10.8,Cr:173,C0r:141}
 });
 const nskUK200=Object.freeze({
-  '206':{d:30,D:62,B:26,B1:38,C:19,massKg:0.36,Cr:19.5,C0r:11.3,adapterSleeve:'H2306X'},
-  '207':{d:35,D:72,B:29,B1:43,C:20,massKg:0.55,Cr:25.7,C0r:15.3,adapterSleeve:'H2307X'},
-  '208':{d:40,D:80,B:31,B1:46,C:21,massKg:0.74,Cr:29.1,C0r:17.8,adapterSleeve:'H2308X'},
-  '209':{d:45,D:85,B:31,B1:50,C:22,massKg:0.80,Cr:32.5,C0r:20.4,adapterSleeve:'H2309X'},
-  '210':{d:50,D:90,B:32,B1:55,C:24,massKg:0.94,Cr:35,C0r:23.2,adapterSleeve:'H2310X'},
-  '211':{d:55,D:100,B:35,B1:59,C:25,massKg:1.22,Cr:43.5,C0r:29.2,adapterSleeve:'H2311X'},
-  '212':{d:60,D:110,B:38,B1:62,C:27,massKg:1.54,Cr:52.5,C0r:36,adapterSleeve:'H2312X'},
-  '213':{d:65,D:120,B:40,B1:65,C:32,massKg:2.00,Cr:57.5,C0r:40,adapterSleeve:'H2313X'},
-  '215':{d:75,D:130,B:44,B1:73,C:34,massKg:2.56,Cr:66,C0r:49.5,adapterSleeve:'H2315X'},
-  '216':{d:80,D:140,B:45,B1:78,C:35,massKg:3.23,Cr:72.5,C0r:53,adapterSleeve:'H2316X'},
-  '217':{d:85,D:150,B:46,B1:82,C:36,massKg:3.93,Cr:83.5,C0r:64,adapterSleeve:'H2317X'},
-  '218':{d:90,D:160,B:47,B1:86,C:37,massKg:4.51,Cr:96,C0r:71.5,adapterSleeve:'H2318X'}
+  '205':{d:25,D:52,B:23,B1:35,C:17,shaftDiameterMm:20,massKg:0.23,Cr:14.0,C0r:7.85,adapterSleeve:'H2305X'},
+  '206':{d:30,D:62,B:26,B1:38,C:19,shaftDiameterMm:25,massKg:0.36,Cr:19.5,C0r:11.3,adapterSleeve:'H2306X'},
+  '207':{d:35,D:72,B:29,B1:43,C:20,shaftDiameterMm:30,massKg:0.55,Cr:25.7,C0r:15.3,adapterSleeve:'H2307X'},
+  '208':{d:40,D:80,B:31,B1:46,C:21,shaftDiameterMm:35,massKg:0.74,Cr:29.1,C0r:17.8,adapterSleeve:'H2308X'},
+  '209':{d:45,D:85,B:31,B1:50,C:22,shaftDiameterMm:40,massKg:0.80,Cr:32.5,C0r:20.4,adapterSleeve:'H2309X'},
+  '210':{d:50,D:90,B:32,B1:55,C:24,shaftDiameterMm:45,massKg:0.94,Cr:35,C0r:23.2,adapterSleeve:'H2310X'},
+  '211':{d:55,D:100,B:35,B1:59,C:25,shaftDiameterMm:50,massKg:1.22,Cr:43.5,C0r:29.2,adapterSleeve:'H2311X'},
+  '212':{d:60,D:110,B:38,B1:62,C:27,shaftDiameterMm:55,massKg:1.54,Cr:52.5,C0r:36,adapterSleeve:'H2312X'},
+  '213':{d:65,D:120,B:40,B1:65,C:32,shaftDiameterMm:60,massKg:2.00,Cr:57.5,C0r:40,adapterSleeve:'H2313X'},
+  '215':{d:75,D:130,B:44,B1:73,C:34,shaftDiameterMm:65,massKg:2.56,Cr:66,C0r:49.5,adapterSleeve:'H2315X'},
+  '216':{d:80,D:140,B:45,B1:78,C:35,shaftDiameterMm:70,massKg:3.23,Cr:72.5,C0r:53,adapterSleeve:'H2316X'},
+  '217':{d:85,D:150,B:46,B1:82,C:36,shaftDiameterMm:75,massKg:3.93,Cr:83.5,C0r:64,adapterSleeve:'H2317X'},
+  '218':{d:90,D:160,B:47,B1:86,C:37,shaftDiameterMm:80,massKg:4.51,Cr:96,C0r:71.5,adapterSleeve:'H2318X'}
 });
 const nskUK300=Object.freeze({
-  '305':{d:25,D:62,B:26,B1:35,C:20,massKg:0.36,Cr:21.2,C0r:10.9,adapterSleeve:'H2305X'},
+  '305':{d:25,D:62,B:26,B1:35,C:20,shaftDiameterMm:20,massKg:0.36,Cr:21.2,C0r:10.9,adapterSleeve:'H2305X'},
   '320':{d:100,D:215,B:73,B1:97,C:55,massKg:11.0,Cr:173,C0r:141,adapterSleeve:'H2320X'}
 });
 const nskUCP200=Object.freeze({
@@ -267,7 +269,7 @@ function housedUnitCode(designation){
   const raw=String(designation||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   // Detect SKF Y-bearing family designations before baseDesignation strips generic cage suffix M.
   const yRaw=raw.match(/^(?:SYF|SY|FYTB|FYC|FY|TU|P)(\d{2,3})(?:TF|TR|FM|WF)$/);
-  if(yRaw){const bore=Number(yRaw[1]);const map={20:'204',25:'205',30:'206',35:'207',40:'208',45:'209',50:'210',55:'211',60:'212',65:'213',70:'214',75:'215',80:'216',85:'217',90:'218'};return map[bore]||null;}
+  if(yRaw){const bore=Number(yRaw[1]);const map={17:'203',20:'204',25:'205',30:'206',35:'207',40:'208',45:'209',50:'210',55:'211',60:'212',65:'213',70:'214',75:'215',80:'216',85:'217',90:'218'};return map[bore]||null;}
   if(/^SYT\d{2,3}[FL]$/.test(raw))return null;
   const d=baseDesignation(designation);
   const m=String(d||'').match(/(?:UC|UK|UEL|UCP|UCF|UCFS|UCFC|UCFL|UCT|UCPA|UKP|UKF|UKHA|UKFS|UKFC|UKFL|UKT)(\d{3})/);

@@ -10,7 +10,7 @@ assert.strictEqual(r.record.designation,'UKF211');
 assert.strictEqual(r.record.bearingType,'bearing_unit');
 assert.strictEqual(r.record.insertDesignation,'UK211');
 assert.strictEqual(r.record.adapterSleeve,'H2311');
-assert.deepStrictEqual([r.record.d,r.record.D,r.record.B],[50,100,59]);
+assert.deepStrictEqual([r.record.d,r.record.D,r.record.B],[55,100,35]);
 assert.strictEqual(r.record.unitMassKg,3.6);
 assert.strictEqual(r.parsed.baseDesignation,'UKF211');
 assert.strictEqual(r.parsed.recognized,true);

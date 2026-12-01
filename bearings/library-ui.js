@@ -64,17 +64,17 @@ function render(view){
       </select>
       <select id="bearingSourceFilter"><option value="all">Все источники</option><option value="builtin" ${filterSource==='builtin'?'selected':''}>Встроенные</option><option value="override" ${filterSource==='override'?'selected':''}>Пользовательские</option></select>
     </div>
-    <div class="bearing-table-wrap"><table class="bearing-table"><thead><tr><th>Обозначение</th><th>d</th><th>D</th><th>B</th><th>Масса подш.</th><th>Масса узла</th><th>Тип</th><th>Источник</th><th></th></tr></thead>
+    <div class="bearing-table-wrap"><table class="bearing-table"><thead><tr><th>Обозначение</th><th>d</th><th>D</th><th>B</th><th>Вал / C / B1, мм</th><th>Масса подш.</th><th>Масса узла</th><th>Тип</th><th>Источник</th><th></th></tr></thead>
       <tbody>${rows.length?rows.map(x=>`<tr>
         <td><strong>${esc(x.designation)}</strong>${x.insertDesignation?`<small>${esc(x.insertDesignation)} · ${esc(x.housingStyleLabel||'корпусной узел')}</small>`:(x.alias?`<small>${esc(x.alias)}</small>`:'')}</td>
-        <td>${esc(x.d)}</td><td>${esc(x.D)}</td><td>${esc(x.B)}</td>
+        <td>${esc(x.d)}</td><td>${esc(x.D)}</td><td>${esc(x.B)}</td><td>${x.geometryBasis==='insert_inner_ring'?`${esc(x.shaftDiameterMm??'—')} / ${esc(x.C??'—')} / ${esc(x.B1??'—')}`:'—'}${x.geometryVariantRequiresConfirmation?'<small>Уточнить OEM</small>':''}</td>
         <td>${x.insertMassKg!=null?`${esc(x.insertMassKg)} кг`:(x.massKg!=null?`${esc(x.massKg)} кг`:'—')}</td><td>${x.unitMassKg!=null?`${esc(x.unitMassKg)} кг`:'—'}</td>
         <td>${esc(typeLabel(x.bearingType))}</td>
         <td><span class="status-pill ${x.sourceType==='override'?'review':'ready'}">${sourceLabel(x.sourceType)}</span>${x.manufacturer?`<small>${esc(x.manufacturer)}</small>`:''}</td>
         <td>${x.sourceType==='override'?`<button class="mini-btn" data-edit-bearing="${esc(x.id)}">Изменить</button>`:''}</td>
-      </tr>`).join(''):`<tr><td colspan="9" class="empty-cell">Ничего не найдено</td></tr>`}</tbody>
+      </tr>`).join(''):`<tr><td colspan="10" class="empty-cell">Ничего не найдено</td></tr>`}</tbody>
     </table></div>
-    <div class="bearing-source-note"><b>Важно.</b> Встроенная библиотека содержит радиальные, радиально-упорные и самоустанавливающиеся шарикоподшипники, цилиндрические, сферические и конические роликоподшипники, а также корпусные узлы и опорно-поворотные подшипники INA/Schaeffler VLU20. Multi-OEM расчёт поддерживает SKF, NSK, FAG/Schaeffler, NTN-SNR и Timken с явным уровнем достоверности. Для корпусных узлов d/D/B относятся к вставному подшипнику UC, а не к габариту корпуса. Перед инженерным утверждением обязательно сверяйте исполнение, размеры и схему смазки с каталогом производителя/OEM.</div>
+    <div class="bearing-source-note"><b>Важно.</b> Встроенная библиотека содержит радиальные, радиально-упорные и самоустанавливающиеся шарикоподшипники, цилиндрические, сферические и конические роликоподшипники, а также корпусные узлы и опорно-поворотные подшипники INA/Schaeffler VLU20. Multi-OEM расчёт поддерживает SKF, NSK, FAG/Schaeffler, NTN-SNR и Timken с явным уровнем достоверности. Для корпусных узлов d/D/B — отверстие, наружный диаметр и ширина внутреннего кольца вставки; вал, C (наружное кольцо) и B1 (общая ширина с закреплением, если подтверждена) показаны отдельно. Не путать их с габаритами корпуса. «—» означает отсутствие подтверждённых данных. Перед инженерным утверждением обязательно сверяйте исполнение, размеры и схему смазки с каталогом производителя/OEM.</div>
   </section>`;
   view.querySelector('#bearingSearch')?.addEventListener('input',e=>{query=e.target.value;render(view)});
   view.querySelector('#bearingSourceFilter')?.addEventListener('change',e=>{filterSource=e.target.value;render(view)});
@@ -100,6 +100,7 @@ function openParser(){
       <div><small>Уплотнение</small><strong>${esc(p.sealingCode||p.sealing||'—')}</strong></div>
       <div><small>Зазор</small><strong>${esc(p.clearance||'—')}</strong></div>
       <div><small>d / D / B</small><strong>${p.dimensions?`${p.dimensions.d} / ${p.dimensions.D} / ${p.dimensions.B} мм`:'—'}</strong></div>
+      ${r.record?.geometryBasis==='insert_inner_ring'?`<div><small>Вал / C / B1, мм</small><strong>${esc(r.record.shaftDiameterMm??'—')} / ${esc(r.record.C??'—')} / ${esc(r.record.B1??'—')}</strong><small>${esc(r.record.geometryReferenceManufacturer||'Справочная геометрия')}${r.record.geometryVariantRequiresConfirmation?' · требуется подтверждение OEM':''}</small></div>`:''}
       <div><small>Источник</small><strong>${esc(r.sourceType==='override'?'Пользовательская запись':r.sourceType==='builtin'?'Встроенная библиотека':'Нет')}</strong></div>
       <div><small>Масса подшипника</small><strong>${r.record?.insertMassKg!=null?`${esc(r.record.insertMassKg)} кг`:(r.record?.massKg!=null?`${esc(r.record.massKg)} кг`:'—')}</strong></div>
       <div><small>Масса узла</small><strong>${r.record?.unitMassKg!=null?`${esc(r.record.unitMassKg)} кг`:'—'}</strong></div>
@@ -150,7 +151,7 @@ function openOverride(id=null){
       <div class="bearing-editor-grid dimensions">
         <label>d — отверстие, мм *<input name="d" type="number" min="0.01" step="0.01" value="${esc(existing?.d||'')}" required></label>
         <label>D — наружный диаметр, мм *<input name="D" type="number" min="0.01" step="0.01" value="${esc(existing?.D||'')}" required></label>
-        <label>B — ширина, мм *<input name="B" type="number" min="0.01" step="0.01" value="${esc(existing?.B||'')}" required></label>
+        <label>B — ширина подшипника (вставки: внутреннего кольца), мм *<input name="B" type="number" min="0.01" step="0.01" value="${esc(existing?.B||'')}" required></label>
         <label class="bearing-type-field">Тип подшипника<select name="bearingType">${typeOptions}</select></label>
       </div>
     </div>

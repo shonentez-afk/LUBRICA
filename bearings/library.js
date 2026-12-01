@@ -99,6 +99,56 @@ function parse(input){
     ]
   };
 }
+// R8.2 geometry contract: d/D/B describe the insert; never the shaft with sleeve or housing.
+function geometryDetails(record){
+  const r=record||{};
+  return {geometryBasis:r.geometryBasis||null,shaftDiameterMm:r.shaftDiameterMm??null,
+    insertBoreMm:r.geometryBasis==='insert_inner_ring'?r.d??null:null,
+    outerRingWidthMm:r.C??null,overallWidthMm:r.B1??null,
+    geometrySource:r.geometrySource||null,geometryReferenceManufacturer:r.geometryReferenceManufacturer||null,
+    geometryVariantRequiresConfirmation:!!r.geometryVariantRequiresConfirmation};
+}
+function matchesLegacyGeometry(b,r){
+  const old=r?.legacyGeometry;
+  if(!old||!b)return false;
+  const eq=(x,y)=>x!=null&&y!=null&&Number.isFinite(Number(x))&&Math.abs(Number(x)-Number(y))<0.0001;
+  return eq(b.D,r.D)&&[old.d,r.d].some(v=>eq(b.d,v))&&[old.B,r.B].some(v=>eq(b.B,v))&&(!eq(b.d,r.d)||!eq(b.B,r.B));
+}
+function repairCatalogGeometry(database){
+  const ov=Array.isArray(database?.bearingOverrides)?database.bearingOverrides:[];
+  const keys=new Set(ov.flatMap(x=>[compact(x.designation),compact(x.alias)]).filter(Boolean));
+  const ids=new Set(ov.map(x=>String(x.id||'')).filter(Boolean));
+  let repaired=0;
+  for(const lp of database?.lubricationPoints||[]){
+    const b=lp?.bearing;if(lp?.category!=='bearing'||!b||b.sourceType==='override'||b.sourceType==='manual'||ids.has(String(b.catalogId||'')))continue;
+    const mark=b.actualDesignation||b.effectiveDesignation||b.structuralDesignation||b.baseDesignation;
+    if(!mark)continue;
+    const parsed=parse(mark);
+    const r=data.find(x=>x.designation===parsed.baseDesignation)||exactCatalogMatch(mark);
+    if(!r||keys.has(compact(r.designation))||keys.has(compact(parsed.baseDesignation)))continue;
+    const legacy=matchesLegacyGeometry(b,r);
+    const missing=r.geometryAddedR82&&b.d==null&&b.D==null&&b.B==null;
+    const bound=b.sourceType==='builtin'||b.catalogId===r.id;
+    if(!((legacy&&bound)||(missing&&(!b.sourceType||b.sourceType==='none'||bound))))continue;
+    const old={d:b.d??null,D:b.D??null,B:b.B??null};
+    Object.assign(b,{d:r.d,D:r.D,B:r.B,...geometryDetails(r),bearingType:r.bearingType,catalogId:r.id,baseDesignation:parsed.baseDesignation,sourceType:'builtin',geometryMigration:{id:'r82-insert-geometry',before:old,after:{d:r.d,D:r.D,B:r.B}}});
+    const c=b.calculation;
+    if(c&&Object.keys(c).length){
+      const warning='Изменена справочная геометрия подшипника. Проверьте прежний расчёт; утверждённые нормы сохранены.';
+      c.geometryReviewRequired=true;
+      c.warnings=[...new Set([...(Array.isArray(c.warnings)?c.warnings:[]),warning])];
+    }
+    repaired++;
+  }
+  return repaired;
+}
+function geometryInput(input){
+  if(!input||input.geometrySourceType==='override'||input.geometrySourceType==='manual'||!input.designation)return input;
+  const hit=lookup(input.designation);
+  if(hit.sourceType!=='builtin'||!matchesLegacyGeometry(input,hit.record))return input;
+  const r=hit.record;
+  return {...input,d:r.d,D:r.D,B:r.B,...geometryDetails(r)};
+}
 function getDatabase(){return global.LubricaCore?.State?.getDatabase?.()}
 function overrides(){return getDatabase()?.bearingOverrides||[]}
 function overrideMatch(base){
@@ -108,9 +158,9 @@ function overrideMatch(base){
 function lookup(input){
   const parsed=parse(input);
   const ov=overrideMatch(parsed.baseDesignation||input);
-  if(ov)return {record:clone(ov),parsed:{...parsed,recognized:true,dimensions:{d:Number(ov.d),D:Number(ov.D),B:Number(ov.B)},catalogId:ov.id,source:'user_override'},sourceType:'override'};
+  if(ov)return {record:clone(ov),parsed:{...parsed,recognized:true,dimensions:{d:Number(ov.d),D:Number(ov.D),B:Number(ov.B)},catalogId:ov.id,source:'user_override',geometryDetails:geometryDetails(ov)},sourceType:'override'};
   const record=data.find(x=>x.designation===parsed.baseDesignation)||exactCatalogMatch(input);
-  return {record:record?clone(record):null,parsed:{...parsed,manufacturer:record?.manufacturer||parsed.manufacturer||null,sourceConfidence:record?.sourceConfidence||parsed.sourceConfidence||null},sourceType:record?'builtin':'none'};
+  return {record:record?clone(record):null,parsed:{...parsed,manufacturer:record?.manufacturer||parsed.manufacturer||null,sourceConfidence:record?.sourceConfidence||parsed.sourceConfidence||null,dimensions:record?{d:record.d,D:record.D,B:record.B}:parsed.dimensions,geometryDetails:geometryDetails(record)},sourceType:record?'builtin':'none'};
 }
 function search(query='',filters={}){
   const q=upper(query);
@@ -162,7 +212,7 @@ function deleteOverride(id){
 }
 global.LubricaBearings=Object.freeze({
   catalog:data,
-  parse,lookup,search,saveOverride,deleteOverride,
+  parse,lookup,search,saveOverride,deleteOverride,geometryDetails,repairCatalogGeometry,geometryInput,
   getOverrides:()=>clone(overrides())
 });
 global.LubricaSystem?.registerModule?.('Bearing Library','ok',`${data.length} встроенных записей`);

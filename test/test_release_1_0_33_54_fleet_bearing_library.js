@@ -12,7 +12,7 @@ r=LubricaBearings.lookup('23234 CCK/W33');assert.deepStrictEqual([r.record.d,r.r
 r=LubricaBearings.lookup('6015-2RS1');assert.strictEqual(r.record.designation,'6015-2RS1');assert.strictEqual(r.parsed.sealingCode,'2RS1');
 r=LubricaBearings.lookup('33108-2С');assert.strictEqual(r.record.designation,'33108-2C');
 r=LubricaBearings.lookup('SY 50 TF');assert.deepStrictEqual([r.record.d,r.record.D,r.record.B,r.record.insertDesignation],[50,90,51.6,'YAR210-2F']);
-r=LubricaBearings.lookup('UKP 211');assert.deepStrictEqual([r.record.d,r.record.D,r.record.B,r.record.adapterSleeve],[50,100,59,'H2311']);
+r=LubricaBearings.lookup('UKP 211');assert.deepStrictEqual([r.record.d,r.record.D,r.record.B,r.record.adapterSleeve],[55,100,35,'H2311']);
 r=LubricaBearings.lookup('SYT 75 F');assert.strictEqual(r.record.bearingType,'roller_bearing_unit');assert.strictEqual(LubricaBearingOEM.housedUnitCode('SYT 75 F'),null);
 for(const [n,code] of [['SY 50 TF','210'],['SYF 40 TF','208'],['FYTB 30 TF','206'],['FYC 25 TF','205'],['TU 30 TF','206'],['P 25 TF','205'],['SY 30 FM','206'],['SYF 45 WF','209']])assert.strictEqual(LubricaBearingOEM.housedUnitCode(n),code,n);
 for(const n of special){const x=LubricaBearings.lookup(n).record;assert(x);}
