@@ -76,9 +76,10 @@ function audit(input){
   const multi=pointIds.filter(pid=>unique(arr(claimed.get(pid))).length>1);
   const brokenNodes=pointIds.filter(pid=>{const p=pts.get(pid),n=nodes.get(clean(p.nodeId));return !n||clean(n.equipmentId)!==clean(p.equipmentId)});
   const decision=c.engineeringDecision?.action||'',state=clean(c.candidateState)||'unclassified';
-  const proposal=state==='unclassified'?global.LubricaClassifier.classifyComponent(copy(c)):c;
+  const enhanced=state==='unclassified'?global.LubricaPlantBatch?.classifyHint?.(c):null;
+  const proposal=state==='unclassified'?(enhanced||global.LubricaClassifier.classifyComponent(copy(c))):c;
   const cat=clean(proposal.candidateCategory||proposal.candidateEquipmentType),kind=clean(proposal.candidateKind),proposed=clean(proposal.candidateState)||state;
-  const staticRule=state==='unclassified'?global.LubricaLubricationDomainCleanup?.classifyStaticComponent?.(c):null;
+  const staticRule=state==='unclassified'&&!enhanced?global.LubricaLubricationDomainCleanup?.classifyStaticComponent?.(c):null;
   const reasons=[];let status,action='',nextSource='',nextId='';
   const changedDecision=arr(issuesByComponent.get(id)).some(x=>x.code==='ENGINEERING_DECISION_SOURCE_CHANGED');
   if(!e||ctx?.broken||missing.length||foreign.length||multi.length||brokenNodes.length||changedDecision||decision==='point'&&!pointIds.length||

@@ -8,6 +8,12 @@ on:
       - main
     paths:
       - 'qa/plant-completion*.js'
+      - 'qa/plant-batch*.js'
+      - 'test/test_r9_plant_batch.js'
+      - 'core/state.js'
+      - 'components/binding.js'
+      - 'rotating/rotating-arrangement.js'
+      - 'machines/saw-cut-arrangement.js'
       - 'import/candidates.js'
       - 'test/test_r9_plant_completion.js'
       - 'bearings/**'

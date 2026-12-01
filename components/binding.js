@@ -320,9 +320,9 @@ function setLibraryEntry(point,entryId,{actual=false}={}){
   if(effective)applyTechnical(point,effective);
   return effective;
 }
-function ensurePointTechnical(point){
+function ensurePointTechnical(point,database=null){
   if(!point)return null;
-  if(point.category==='gearbox_oil'&&gearboxBindingNeedsRefresh(point))clearStaleAutomaticGearboxLink(point,db());
+  if(point.category==='gearbox_oil'&&gearboxBindingNeedsRefresh(point))clearStaleAutomaticGearboxLink(point,database||db());
   const binding=point.componentBinding||{};
   const category=binding.libraryCategory||libraryCategory(point.category);
   const id=binding.actualLibraryEntryId||binding.libraryEntryId||point.bearing?.catalogId||null;
@@ -481,7 +481,7 @@ function reconcileDatabase(database=null){
       point.componentBinding.matchStatus='matched';
       point.componentBinding.matchConfidence=1;
     }
-    ensurePointTechnical(point);
+    ensurePointTechnical(point,d);
     if(point.category==='gearbox_oil'){reconcilePP53736R77DrawingHint(point,d);reconcilePP53736MachineInterval(point,d);}
     if(point.category==='gearbox_oil'&&point.gearboxOil?.calculation?._fillRevisionMigrationPending){
       const calc=point.gearboxOil.calculation;
