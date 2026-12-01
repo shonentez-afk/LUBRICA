@@ -29,6 +29,7 @@ echo '[9/99] Material/tool logic'; run_test node test/test_material_logic.js
 echo '[10/99] Route + export + import'; run_test node test/test_route_engine.js; run_test node test/test_export_workbook.js; run_test node test/test_import_integration.js
 echo '[11/99] Bearing Library'; run_test node test/test_bearing_library.js
 echo '[12/99] Bearing Calculator'; run_test node test/test_bearing_calculator.js
+echo '[R8.2] Bearing insert geometry'; run_test node test/test_r82_bearing_geometry.js
 echo '[13/99] Calculation Framework'; run_test node test/test_calculation_framework.js
 echo '[14/99] Linear Bearing Calculator'; run_test node test/test_linear_bearing_calculator.js
 echo '[15/99] Gearbox Oil Calculator'; run_test node test/test_gearbox_oil_calculator.js

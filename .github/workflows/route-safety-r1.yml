@@ -6,6 +6,10 @@ on:
       - feature/stage5b-conveyor-families-20261105
       - main
     paths:
+      - 'bearings/**'
+      - 'lubrication/task-editor.js'
+      - 'components/bearing-adapter.js'
+      - 'test/test_r82_bearing_geometry.js'
       - 'routes/**'
       - 'checklist/**'
       - 'test/run_all.sh'
