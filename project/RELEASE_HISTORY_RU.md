@@ -1,5 +1,13 @@
 # История релизов LUBRICA
 
+## 1.0.34.0 RC1 — R9 (кандидат, 01.12.2026)
+
+PASS 9 на `7603184eae7403f69a792df0bc669a03c386dd66`: [Chromium и распакованный ZIP](https://github.com/shonentez-afk/LUBRICA/actions/runs/46610898482) — SUCCESS. [Полная регрессия](https://github.com/shonentez-afk/LUBRICA/actions/runs/46610898506) — FAILURE: ровно два тестовых вызова (project-memory: недостающие записи новой версии; устаревшая проверка версии 1.0.33.51+). Все функциональные тесты PASS 8/R9 на этой сборке прошли. Исправлены только проверка минимальной версии и документация; новая полная CI обязательна, старый FAILURE не переименовывать в PASS.
+
+- `releases/RELEASE_1_0_34_0_R9_RC1_RU.md`;
+- `acceptance/LUBRICA_1_0_34_0_REGRESSION_ACCEPTANCE.txt`;
+- отдельный runtime-only ZIP; без заводского JSON; ручная приёмка не завершена.
+
 ## 1.0.33.71 RC — Task Readiness & Safe Physical Analog (Stage 3)
 
 - 7-шаговая read-only готовность каждого мероприятия с переходом к следующему действию;

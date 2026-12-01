@@ -1,0 +1,11 @@
+LUBRICA 1.0.34.0 RC1 — R9 regression evidence (partial; not final acceptance)
+Date: 2026-12-01
+
+Observed source head: 7603184eae7403f69a792df0bc669a03c386dd66
+PASS Chromium and extracted package, run 46610898482, job 142515557241.
+PASS file:// boot, version, demo isolation, empty working database, actual JSON export/reload, no network or page errors.
+PASS R9.8 synthetic integration (run 46610898506, job 142515556544).
+FAIL full regression on this head: two commands failed; project memory version records and legacy minimum-version assertion.
+PASS preceding R9.8 full regression and Chromium: a573c1e37f6080aa7728b7bf7b92b8c6c3ef0835, runs 46610112584 and 46610112571. This does not prove a new full pass.
+
+New corrective commit requires full regression and browser re-run. Full acceptance remains PENDING. No final release ZIP verified yet. Private production JSON and manual Windows Edge acceptance remain OPEN. No production release approval.
