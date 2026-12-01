@@ -161,10 +161,15 @@
   for(const x of arr(d?.checklistRuns).filter(x=>x.status==='in_progress'))for(const id of arr(x.routeTaskIds))reserved.add(String(id));
   return {routes,owners,byGroup,excluded,reserved,locked};
  }
+ // Regrouping must not silently turn shutdown-only access into normal access.
+ function pprTransferRequired(d,source,target,task){
+  const W=global.LubricaRouteWorkload;
+  return !!(source&&task&&complexCadence(task)&&W?.requiresPpr(source.id,d)&&task.routePolicy?.access!=='ppr'&&(!target||!W.requiresPpr(target.id,d)));
+ }
  function preview(d,o={},engine=global.LubricaRouteEngine){
   const R=global.LubricaRouteAutomation;
   if(!R)return{ok:false,code:'AUTOMATION_REQUIRED',reason:'Модуль автоматизации маршрутов недоступен',groups:[],issues:[],token:''};
   return R.reconcile(d,o,engine);
  }
- global.LubricaRouteAutoGrouping=Object.freeze({MODE,serviceFor,scheduleFor,complexCadence,executableSpec,simpleScheduleFor,parseText:textSpec,describe,routeKey,matches,preview,workingRoutes,openPlan,runningTask,taskReserved,routeLocked,ownership});
+ global.LubricaRouteAutoGrouping=Object.freeze({MODE,serviceFor,scheduleFor,complexCadence,executableSpec,simpleScheduleFor,parseText:textSpec,describe,routeKey,matches,preview,workingRoutes,openPlan,runningTask,taskReserved,routeLocked,ownership,pprTransferRequired});
 })(window);

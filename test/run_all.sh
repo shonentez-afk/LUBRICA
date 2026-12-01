@@ -147,6 +147,7 @@ echo '[R9 FOURTH PASS SPECIAL SYSTEMS AND GROUP CONFIRMATION]'; run_test node te
 echo '[R9 FIFTH PASS ENGINEERING ACCEPTANCE AND PP53736 LINK SAFETY]'; run_test node test/test_r9_pass5.js
 echo '[R9 SIXTH PASS COMPLEX CADENCE SAFETY AND DEADLINE REGISTER]'; run_test node test/test_r9_pass6.js
 echo '[R9 SEVENTH PASS COMPLEX EXECUTION AND PP53736 CADENCE REGRESSION]'; run_test node test/test_r9_pass7.js
+echo '[R9 EIGHTH PASS INTEGRATION, PPR MIGRATION AND RECOVERY]'; run_test node test/test_r9_pass8.js
 if [ "$failures" -ne 0 ]; then
   printf 'REGRESSION FAILED: %s test commands failed\n' "$failures" >&2
   exit 1

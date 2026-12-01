@@ -82,10 +82,12 @@
   const issue=(id,code,message,routeId='')=>issues.push({taskId:id,code,message,routeId});
   for(const [id,g] of valid){if(!groupScope(g,o))continue;if(!groups.has(g.key))groups.set(g.key,{...g,ids:[]});groups.get(g.key).ids.push(id)}
   for(const r of working){if(!D().typed(r)||!groupScope(r,o))continue;const k=key(r);if(!groups.has(k))groups.set(k,{key:k,lineId:r.lineId,areaId:r.areaId,name:r.name||r.code||r.id,groupingMode:r.groupingMode,serviceKey:r.serviceKey,serviceLabel:r.serviceLabel,scheduleKey:r.scheduleKey,interval:r.interval,ids:[]})}
-  const protectedComplex=(r,id)=>{const t=ix.get(String(id))?.task;if(!A().complexCadence?.(t))return false;const next=valid.get(String(id));return !next||r.status==='active'&&next.key!==A().routeKey(r);};
+  const needsPprTransfer=(r,id)=>{const t=ix.get(String(id))?.task,next=valid.get(String(id));if(!next||next.key===key(r))return false;const targets=routeByKey.get(next.key)||[];return A().pprTransferRequired(d,r,targets.length===1?targets[0]:null,t);};
+  const protectedComplex=(r,id)=>{const t=ix.get(String(id))?.task;if(!A().complexCadence?.(t))return false;const next=valid.get(String(id));return !next||r.status==='active'&&next.key!==A().routeKey(r)||needsPprTransfer(r,id);};
   const blocked=new Map();
   for(const [k,rs] of routeByKey){
-   if(rs.some(r=>arr(r.taskIds).some(id=>protectedComplex(r,id))))blocked.set(k,'\u0421\u043b\u043e\u0436\u043d\u044b\u0439 \u0442\u0435\u0445\u043d\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u0440\u0435\u0433\u043b\u0430\u043c\u0435\u043d\u0442: \u0441\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c \u0441\u043e\u0441\u0442\u0430\u0432, \u0443\u0442\u043e\u0447\u043d\u0438\u0442\u044c \u0441\u0440\u043e\u043a\u0438');
+   if(rs.some(r=>arr(r.taskIds).some(id=>needsPprTransfer(r,id))))blocked.set(k,'При переходе на сложный регламент сохраните доступ только в ППР: подтвердите индивидуальный доступ в настройках мероприятия и повторите проверку состава');
+   else if(rs.some(r=>arr(r.taskIds).some(id=>protectedComplex(r,id))))blocked.set(k,'\u0421\u043b\u043e\u0436\u043d\u044b\u0439 \u0442\u0435\u0445\u043d\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u0440\u0435\u0433\u043b\u0430\u043c\u0435\u043d\u0442: \u0441\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c \u0441\u043e\u0441\u0442\u0430\u0432, \u0443\u0442\u043e\u0447\u043d\u0438\u0442\u044c \u0441\u0440\u043e\u043a\u0438');
    else if(rs.length>1)blocked.set(k,'Несколько маршрутов одной группы');
    else if(!editable(rs[0]))blocked.set(k,'Ручной маршрут, другой охват или незавершённое задание');
    else if(uniq(rs[0].taskIds).length!==arr(rs[0].taskIds).length||uniq(rs[0].taskIds).some(id=>(owners.get(id)||[]).length>1||excluded.has(id)||own.reserved.has(id)))blocked.set(k,'Дубли или противоречивые ручные исключения');

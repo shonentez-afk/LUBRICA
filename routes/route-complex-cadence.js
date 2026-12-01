@@ -71,7 +71,7 @@ function executionBasis(t,c,d,{asOf=deps().D.today(),excludeRunId=''}={}){
  if(!key)return fail('COMPLEX_BASIS_REQUIRED','Complex route identity missing');
  // Only one next obligation; without actual counter attainment, the calendar
  // cap may still trigger a job when it arrives. No repeated forecast jobs.
- return{ok:true,key,kind:'complex',interval:1,complexOccurrence:occurrence,complexCounters:ev.counters.map(x=>({kind:x.kind,counterId:x.counterId,meterKey:x.meterKey,threshold:x.threshold,base:x.base,reading:x.reading,date:x.date})),complexCalendarLimits:ev.calendarLimits,phase:ev.phase,calendarDeadline:ev.calendarDeadline,actualDueDate:ev.actualDueDate,dueDate:ev.actualDueDate||(!ev.counters.length?ev.calendarDeadline:''),basis:'complex_confirmed',status:ev.status};
+ return{ok:true,key,kind:'complex',interval:1,complexOccurrence:occurrence,complexCounters:ev.counters.map(x=>({kind:x.kind,counterId:x.counterId,meterKey:x.meterKey,threshold:x.threshold,base:x.base,reading:x.reading,date:x.date})),complexCalendarLimits:ev.calendarLimits,phase:ev.phase,calendarDeadline:ev.calendarDeadline,monitorDeadline:ev.deadline||ev.knownLimitDate,actualDueDate:ev.actualDueDate,dueDate:ev.actualDueDate||(!ev.counters.length?ev.calendarDeadline:''),basis:'complex_confirmed',status:ev.status};
 }
 function startEntry(t,c,d,e,date,{checkDate=true}={}){
  const b=executionBasis(t,c,d);if(!b.ok||e.key!==b.key||e.complexOccurrence!==b.complexOccurrence)return fail('TASK_BASIS_CHANGED','Complex service anchor changed');

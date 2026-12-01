@@ -19,6 +19,7 @@ on:
       - 'routes/route-complex-cadence*.js'
       - 'test/test_r9_pass6.js'
       - 'test/test_r9_pass7.js'
+      - 'test/test_r9_pass8.js'
       - 'test/test_r9_pass7_browser.py'
       - 'routes/route-planning.js'
       - 'routes/route-automation-ui.js'

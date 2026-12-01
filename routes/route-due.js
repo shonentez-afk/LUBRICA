@@ -230,7 +230,13 @@
    const technical=t&&spec(t);if(technical?.kind==='days'&&technical.value<14){issues.push({code:'PPR_CYCLE',taskId:id,message:'Интервал '+technical.value+' дн. несовместим с ППР каждые 14 дней'});continue}
    if(!b?.ok)continue;
    const phase=W?.nextPpr(route.lineId,today(),d);if(!phase){issues.push({code:'PPR_ANCHOR_REQUIRED',taskId:id,message:'Не задан ППР линии'});continue}
-   if(b.kind==='complex'){const cap=b.dueDate||b.calendarDeadline;if(cap&&W.nextPpr(route.lineId,today(),d)>cap)issues.push({code:'PPR_CYCLE',taskId:id,message:'Complex deadline precedes next PPR; check service window'});continue;}
+   if(b.kind==='complex'){
+    const cap=b.dueDate||b.monitorDeadline||b.calendarDeadline;
+    // Missed technical limit remains overdue. On the actual PPR day allow
+    // recovery planning; workload requires a documented late assignment.
+    const recovery=b.actualDueDate&&b.actualDueDate<today()&&phase===today();
+    if(cap&&phase>cap&&!recovery)issues.push({code:'PPR_CYCLE',taskId:id,message:'Срок сложного регламента '+cap+' раньше ближайшего ППР '+phase+'. Уточните фактический доступ/график; технический срок не переносится.'});continue;
+   }
    if(b.kind==='runtime_hours')continue;
    if(b.kind==='days'&&b.interval<14){issues.push({code:'PPR_CYCLE',taskId:id,message:'Интервал '+b.interval+' дн. несовместим с ППР каждые 14 дней'});continue}
    let due=b.nextDate,phaseBasis={cycleAnchor:t.routeDue?.cycleAnchor||due,cycleTarget:t.routeDue?.cycleTarget||due};
