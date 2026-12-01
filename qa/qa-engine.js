@@ -19,7 +19,7 @@ function taskQty(t){return t?.quantity?.approved??t?.approvedQuantity??t?.quanti
 function taskUnit(t){return clean(t?.quantity?.unit)||clean(t?.unit)||clean(t?.legacy?.measure)}
 function taskQuantitySource(t){return clean(t?.quantity?.source)||clean(t?.quantitySource)||clean(t?.engineeringSources?.quantity)||clean(t?.legacy?.quantitySource)}
 function taskIntervalSource(t){return clean(t?.schedule?.source)||clean(t?.intervalSource)||clean(t?.engineeringSources?.interval)||clean(t?.legacy?.intervalSource)}
-function operationNeedsMaterial(t){return clean(t?.activityType)!=='lubricant_supply_check'&&!MATERIAL_FREE_OPS.has(clean(t?.operation))}
+function operationNeedsMaterial(t){const c=global.LubricaStructureContext?.activityCatalog?.[clean(t?.activityType)];return c&&clean(t?.activityType)!=='custom'?c.needsMaterial===true:clean(t?.activityType)!=='lubricant_supply_check'&&!MATERIAL_FREE_OPS.has(clean(t?.operation))}
 function effectiveMaterialId(t,lp){
  if(clean(t?.materialMode)==='none')return '';
  if(clean(t?.materialMode)==='explicit')return clean(t?.materialId);

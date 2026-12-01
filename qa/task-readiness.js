@@ -65,6 +65,7 @@ const STEPS=[
 ];
 function needsMaterial(t){
  const type=clean(t?.activityType).toLowerCase();
+ const c=global.LubricaStructureContext?.activityCatalog?.[type];if(c&&type!=='custom')return c.needsMaterial===true;
  const op=clean(t?.operation).toLowerCase();
  if(MATERIAL_FREE.has(type)||MATERIAL_FREE_LABELS.has(op))return false;
  return true;

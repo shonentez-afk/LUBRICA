@@ -481,9 +481,10 @@ function preview(input,options={}){
  try{
  const A=global.LubricaPlantCompletion,E=global.LubricaEngineeringDecisions,F=global.LubricaCandidateFinalizer,C=global.LubricaStructureContext;
  if(!A||!E||!F||!C||!global.LubricaCore?.DatabaseSafety)throw Error('Не загружены штатные модули.');
- const audit=A.audit(input);if(!audit.ok)return{ok:false,errors:audit.errors||[]};
+ let audit=A.audit(input);if(!audit.ok)return{ok:false,errors:audit.errors||[]};
  const before=JSON.stringify(input),changes=[],warnings=[],allow={equipment:new Set(),components:new Set(),nodes:new Set(),lubricationPoints:new Set(),tasks:new Set()},protectedSet=protectedIds(input);
  let d=clone(input);
+ if(options.repairLinks===true){const repair=global.LubricaPP53736Arrangement?.repairCandidateLinks;if(!repair)throw Error('PP-53736 link repair module missing');const fixed=repair(d,{lineId:options.lineId||'',areaId:options.areaId||''});for(const x of fixed){allow.components.add(x.componentId);changes.push({kind:'repair_link',id:x.componentId,name:x.name,detail:'PP-53736: '+x.removed.join(', ')+' -> '+x.retained.length+' existing points',removed:x.removed,retained:x.retained});}if(fixed.length){audit=A.audit(d);if(!audit.ok)throw Error(audit.errors.join('; '));}}
  const sourceRows=new Map(audit.rows.filter(x=>x.source==='component').map(x=>[x.id,x]));
  const inScope=r=>(!options.lineId||r.lineId===options.lineId)&&(!options.areaId||r.areaId===options.areaId);
  const manifest=options.manifest==null?[]:options.manifest;if(!Array.isArray(manifest))throw Error('Реестр подтверждений должен быть массивом.');
@@ -558,7 +559,7 @@ function preview(input,options={}){
  }
  prepareAnalogs(input,d,options,audit,allow,changes);
  const g=guard(input,d,allow);if(!g.ok)return{ok:false,errors:g.issues};
- const summary={motors:changes.filter(x=>x.kind==='motor').length,oscillating:changes.filter(x=>x.kind==='oscillating').length,central:changes.filter(x=>x.kind==='central').length,fans:changes.filter(x=>x.kind==='fan').length,profiles:changes.filter(x=>x.kind==='profile').length,classification:changes.filter(x=>x.kind==='classification').length,context:changes.filter(x=>x.kind==='context').length,createdPoints:changes.filter(x=>x.kind==='point').length,createdTasks:changes.filter(x=>x.kind==='task_new').length,filledTasks:changes.filter(x=>x.kind==='task_fill').length,analogs:changes.filter(x=>x.kind==='analog').length,changes:changes.length};
+ const summary={repairedLinks:changes.filter(x=>x.kind==='repair_link').length,motors:changes.filter(x=>x.kind==='motor').length,oscillating:changes.filter(x=>x.kind==='oscillating').length,central:changes.filter(x=>x.kind==='central').length,fans:changes.filter(x=>x.kind==='fan').length,profiles:changes.filter(x=>x.kind==='profile').length,classification:changes.filter(x=>x.kind==='classification').length,context:changes.filter(x=>x.kind==='context').length,createdPoints:changes.filter(x=>x.kind==='point').length,createdTasks:changes.filter(x=>x.kind==='task_new').length,filledTasks:changes.filter(x=>x.kind==='task_fill').length,analogs:changes.filter(x=>x.kind==='analog').length,changes:changes.length};
  const report={ok:true,summary,changes,warnings,requiresConfirmation:true,createsApprovedTasks:false,changesRoutes:false};plans.set(report,{before,working:d,allow});return report;
  }catch(e){return{ok:false,errors:[text(e.message||e)]}}
 }
