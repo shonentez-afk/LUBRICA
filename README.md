@@ -8,9 +8,9 @@
 
 ## Текущая программная база
 
-**LUBRICA 1.0.33.71 RC — Task Readiness & Safe Physical Analog (Stage 3)**
+**LUBRICA 1.0.34.0 RC1 — R9 Plant Completion & Safe Routes (ветка R9)**
 
-Актуальный проверочный ZIP: **1.0.33.71 RC1** (Stage 2+3), GitHub prerelease `v1.0.33.71-rc1`. Ручная приёмка Edge/file:// ещё не завершена.
+Принятая базовая версия main: **1.0.33.71 RC1** (Stage 2+3). R9 — отдельный release candidate; чистый ZIP формируется CI, статус проверять по текущему коммиту. Ручная заводская приёмка Edge/file:// ещё не завершена.
 
 Главная точка входа для нового разработчика или нового чата:
 

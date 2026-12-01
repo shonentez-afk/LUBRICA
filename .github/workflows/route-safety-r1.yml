@@ -1,4 +1,4 @@
-name: LUBRICA Routes R1–R8.2 Regression and Preview
+name: LUBRICA R9 Full Regression and Clean RC ZIP
 
 on:
   pull_request:
@@ -20,6 +20,9 @@ on:
       - 'test/test_r9_pass6.js'
       - 'test/test_r9_pass7.js'
       - 'test/test_r9_pass8.js'
+      - 'tools/build_r9_clean_package.py'
+      - 'data/demo-data.js'
+      - 'manifest.json'
       - 'test/test_r9_pass7_browser.py'
       - 'routes/route-planning.js'
       - 'routes/route-automation-ui.js'
@@ -151,59 +154,18 @@ jobs:
         run: node test/test_route_r82_audit.js
       - name: Full regression including R6 real modules and mass routes
         run: bash test/run_all.sh
-      - name: Build isolated Edge file preview
-        shell: bash
+      - name: Build and verify clean R9 ZIP
         run: |
-          set -euo pipefail
-          STAGE="$RUNNER_TEMP/LUBRICA_ROUTES_R8_2_CORE_CONSOLIDATION_PREVIEW"
-          mkdir -p "$STAGE"
-          rsync -a ./ "$STAGE/" \
-            --exclude '.git/' \
-            --exclude '.github/' \
-            --exclude '.gitignore' \
-            --exclude 'test/' \
-            --exclude 'tests/' \
-            --exclude 'project/' \
-            --exclude 'acceptance/' \
-            --exclude 'releases/' \
-            --exclude 'README.md' \
-            --exclude 'START_NEW_CHAT_RU.md'
-          find "$STAGE" -maxdepth 1 -type f \( -name 'RELEASE_*.md' -o -name 'LUBRICA_*.md' -o -name 'LUBRICA_*.txt' -o -name 'LUBRICA_*.json' -o -name 'LUBRICA_*.csv' \) -delete
-          printf '%s\n' 'LUBRICA ROUTES STAGE R1-R8.2' 'Draft preview, not a production release.' 'Use Edge file:// with a BACKUP COPY of plant JSON only.' 'Do not create production routes before K3/M1 acceptance.' 'Check selected-group route table, centralized line PPR and staffing, calendar/actual weekly cycles, live forecast and atomic next-job shift assignment. All changes require preview and confirmation.' > "$STAGE/ROUTES_R8_2_README.txt"
-          test -f "$STAGE/index.html"
-          test -f "$STAGE/tools/route-r6-audit.js"
-          test -f "$STAGE/manifest.json"
-          test -f "$STAGE/routes/route-engine.js"
-          test -f "$STAGE/routes/route-auto-grouping.js"
-          test -f "$STAGE/routes/route-due.js"
-          test -f "$STAGE/routes/route-workload.js"
-          test -f "$STAGE/routes/route-workload-ui.js"
-          test -f "$STAGE/routes/route-automation.js"
-          test -f "$STAGE/routes/route-automation-ui.js"
-          test -f "$STAGE/assets/route-automation.css"
-          test -f "$STAGE/assets/route-workload.css"
-          test -f "$STAGE/routes/route-planning.js"
-          test -f "$STAGE/routes/route-compact-ui.js"
-          test -f "$STAGE/assets/route-compact.css"
-          test -f "$STAGE/checklist/checklist-engine.js"
-          test ! -d "$STAGE/project"
-          test ! -d "$STAGE/test"
-      - name: ZIP and verify checksum
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          zip -qr "$GITHUB_WORKSPACE/LUBRICA_ROUTES_R8_2_CORE_CONSOLIDATION_PREVIEW.zip" LUBRICA_ROUTES_R8_2_CORE_CONSOLIDATION_PREVIEW
-          cd "$GITHUB_WORKSPACE"
-          unzip -tq LUBRICA_ROUTES_R8_2_CORE_CONSOLIDATION_PREVIEW.zip
-          sha256sum LUBRICA_ROUTES_R8_2_CORE_CONSOLIDATION_PREVIEW.zip > LUBRICA_ROUTES_R8_2_CORE_CONSOLIDATION_PREVIEW.zip.sha256
-          sha256sum -c LUBRICA_ROUTES_R8_2_CORE_CONSOLIDATION_PREVIEW.zip.sha256
-      - name: Upload ZIP for manual Edge QA
+          python tools/build_r9_clean_package.py --out "$RUNNER_TEMP/r9-package"
+          cd "$RUNNER_TEMP/r9-package"
+          sha256sum -c LUBRICA_1_0_34_0_R9_RC1.zip.sha256
+          unzip -tq LUBRICA_1_0_34_0_R9_RC1.zip
+      - name: Upload clean R9 candidate ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: LUBRICA_ROUTES_R8_2_CORE_CONSOLIDATION_PREVIEW
+          name: LUBRICA_1_0_34_0_R9_RC1
           path: |
-            LUBRICA_ROUTES_R8_2_CORE_CONSOLIDATION_PREVIEW.zip
-            LUBRICA_ROUTES_R8_2_CORE_CONSOLIDATION_PREVIEW.zip.sha256
+            ${{ runner.temp }}/r9-package/LUBRICA_1_0_34_0_R9_RC1.zip
+            ${{ runner.temp }}/r9-package/LUBRICA_1_0_34_0_R9_RC1.zip.sha256
           if-no-files-found: error
           retention-days: 30

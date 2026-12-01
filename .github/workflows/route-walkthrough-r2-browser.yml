@@ -1,4 +1,4 @@
-name: LUBRICA Routes R2–R8.2 Chromium UX and file origin
+name: LUBRICA R9 Chromium UX and Extracted ZIP
 
 on:
   pull_request:
@@ -20,6 +20,10 @@ on:
       - 'test/test_r9_pass6.js'
       - 'test/test_r9_pass7.js'
       - 'test/test_r9_pass7_browser.py'
+      - 'test/test_r9_clean_package_browser.py'
+      - 'tools/build_r9_clean_package.py'
+      - 'data/demo-data.js'
+      - 'manifest.json'
       - 'test/test_r9_pass6_browser.py'
       - 'test/test_r9_pass5_browser.py'
       - 'machines/izoteh-pp53736-arrangement.js'
@@ -96,6 +100,10 @@ jobs:
           python test/test_r9_pass5_browser.py
           python test/test_r9_pass6_browser.py
           python test/test_r9_pass7_browser.py
+      - name: Real extracted clean ZIP smoke test
+        run: |
+          python tools/build_r9_clean_package.py --out "$RUNNER_TEMP/r9-package"
+          python test/test_r9_clean_package_browser.py "$RUNNER_TEMP/r9-package/LUBRICA_1_0_34_0_R9_RC1.zip"
       - name: Export screenshots
         if: always()
         uses: actions/upload-artifact@v4
