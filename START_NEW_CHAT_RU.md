@@ -1,5 +1,15 @@
 <!-- R8.2: 32/32 audit passed in CI f2a4155; Chromium passed. Full regression exposed native confirm and narrow PPR wording contract. Replaced native confirm with inline explicit confirmation; extended terminology audit only for the actual line PPR label. Full regression and ZIP passed ec32348; Chromium caught hidden attribute overridden by shared meta-card CSS. Scoped hidden rule added; browser test checks initial hidden state and cancellation. Check latest HEAD workflows before final acceptance. -->
-# LUBRICA — R8.2 core consolidation candidate (25.11.2026)
+# LUBRICA — приёмка R8.2
+
+## 01.12.2026 — откуда продолжать
+
+Рабочий кандидат с интерактивным руководством — [`11f7aa8`](https://github.com/shonentez-afk/LUBRICA/commit/11f7aa87618c23744f079f16330456daf24283de), ветка `feature/route-safety-ux-20261119`, [PR #23 Draft](https://github.com/shonentez-afk/LUBRICA/pull/23) поверх PR #22. Маршрутный пакет R82-01…13 реализован. Встроенное руководство охватывает весь рабочий цикл, 18 разделов и 38 файлов скриншотов из приложения.
+
+[Тестовый ZIP R8.2 с руководством](https://github.com/shonentez-afk/LUBRICA/actions/runs/45734600824/artifacts/15076974943) собран успешным прогоном, который проверил и опубликовал `11f7aa8`. Для этого ZIP проверены CRC и SHA-256. Сводка проверок, включая статус отдельных запусков на `11f7aa8), приведена в [текущем состоянии](project/PROJECT_STATE_RU.md).
+
+Следующий этап — [приёмка в Windows Edge через `file://` на отдельной копии заводского JSON](project/OPEN_QUESTIONS_RU.md#f-приёмка-маршрутов-r82--открыто) и подтверждение K3/M1. Последовательность есть в [дорожной карте](project/ROADMAP_RU.md). Ниже — история изменений до поставки руководства.
+
+## Изменения маршрутного пакета R8.2 (25.11.2026)
 
 Ручной мастер: участок → каноническая группа → только свободные физические точки → параметры и обязательная проверка → черновик. Результат проверки общий с автоматическим мастером, с точным составом, причинами невключения, отдельными ручными исключениями и мероприятиями без срока. Предварительная симуляция ничего не пишет; изменение параметров аннулирует подтверждение, финальный токен сверяется повторной симуляцией. Сроки — через configureRoute; моточасы настраиваются в едином редакторе. Код автоматический; существующая группа открывается в редакторе, пустой состав и копирование убраны из UI. MAN1–MAN7 (включая смену нормы/состава после проверки) и браузерный сценарий (два участка, одинаковые интервалы, источник нормы, ручное исключение, без срока, повторная проверка, отмена, существующий маршрут). Низкоуровневые методы остаются для прежних тестовых вызовов.
 
@@ -31,9 +41,9 @@ UX hotfix по ручной проверке: компактная строка 
 
 # ПРОДОЛЖЕНИЕ ПРОЕКТА LUBRICA — START HERE
 
-## Следующий этап R8.2 — исправление маршрутного ядра (25.11.2026)
+## Исходный план R8.2 — исправление маршрутного ядра (25.11.2026)
 
-R8.1 проверен на `8d38ae2f66eb42c5a96e2fff817adead514a85a8`: [полная регрессия PASS + ZIP](https://github.com/shonentez-afk/LUBRICA/actions/runs/45566665367), [Chromium/file:// PASS](https://github.com/shonentez-afk/LUBRICA/actions/runs/45566665335), [ZIP R8.1](https://github.com/shonentez-afk/LUBRICA/actions/runs/45566665367/artifacts/14999398799). Последующий аудит выявил 13 замечаний, не покрытых существующими испытаниями; план и статические свидетельства: [R8.2 CORE CONSOLIDATION](project/ROUTE_R82_CORE_CONSOLIDATION_PLAN_RU.md). Следующий кодовый пакет — единое исправление R82-01…13, без второго автодвижка, без изменения инженерных норм, main и production JSON. R8.2 ещё не реализован. Ручная заводская приёмка и K3/M1 не закрыты. PR #23 Draft.
+R8.1 проверен на `8d38ae2f66eb42c5a96e2fff817adead514a85a8`: [полная регрессия PASS + ZIP](https://github.com/shonentez-afk/LUBRICA/actions/runs/45566665367), [Chromium/file:// PASS](https://github.com/shonentez-afk/LUBRICA/actions/runs/45566665335), [ZIP R8.1](https://github.com/shonentez-afk/LUBRICA/actions/runs/45566665367/artifacts/14999398799). Последующий аудит выявил 13 замечаний, которые легли в основу реализованного пакета R82-01…13. Исходные требования зафиксированы в [плане R8.2](project/ROUTE_R82_CORE_CONSOLIDATION_PLAN_RU.md).
 
 ## R8.1 — единое расписание и устранение ошибок активации (25.11.2026)
 
