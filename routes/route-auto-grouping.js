@@ -117,9 +117,12 @@
    return {kind,key,rule,source,raw,limits,firstHours:first,range,errors:[...new Set(errors)],valid:errors.length===0};
  }
  function scheduleFor(t){
-   const complex=complexCadence(t);
+   const complex=complexCadence(t),simple=simpleScheduleFor(t);
+   // Preserve the established diagnostic contract for already rejected input.
+   // Valid richer schedules still get a distinct monitor-only rejection.
+   if(complex&&!simple.ok&&(!complex.valid||simple.code==='NON_PERIODIC'))return {...simple,complex};
    if(complex)return {...bad('INTERVAL_COMPLEX','\u0421\u043b\u043e\u0436\u043d\u0430\u044f \u043f\u0435\u0440\u0438\u043e\u0434\u0438\u0447\u043d\u043e\u0441\u0442\u044c: \u043e\u0442\u043a\u0440\u043e\u0439\u0442\u0435 \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u044c \u0441\u043b\u043e\u0436\u043d\u044b\u0445 \u0441\u0440\u043e\u043a\u043e\u0432. \u041d\u0435 \u0441\u0432\u043e\u0434\u0438\u0442\u044c \u043a \u043e\u0434\u043d\u043e\u043c\u0443 \u0438\u043d\u0442\u0435\u0440\u0432\u0430\u043b\u0443.'),complex};
-   return simpleScheduleFor(t);
+   return simple;
  }
  function routeKey(r){
    return r?.groupingMode===MODE?JSON.stringify([String(r.lineId||''),String(r.areaId||''),String(r.serviceKey||''),String(r.scheduleKey||'')]):'';

@@ -21,6 +21,7 @@ const row=(d,id='T1',scope={})=>yes(X.inspect(d,scope)).rows.find(x=>x.taskId===
 function create(schedule,{review=false}={}){const d=fixture();addBearing(d,1,{review});d.tasks[0].schedule=schedule;return activate(d);}
 {
  const s=t=>A.complexCadence({schedule:t});
+ assert.equal(A.scheduleFor({schedule:{legacyText:'5000/500 \u0447'}}).code,'INTERVAL_UNSUPPORTED');assert.equal(A.scheduleFor({schedule:{runtimeHours:5000,calendarValue:12,calendarUnit:'months',legacyText:'5000 \u0447'}}).code,'INTERVAL_CONFLICT');
  assert.equal(s({legacyText:'500 \u0447'}),null);assert.equal(A.scheduleFor({schedule:{legacyText:'500 \u0447'}}).key,'runtime_hours:500');
  assert(s(dual()).valid);assert.equal(s(dual()).kind,'whichever_first');assert.equal(s(dual()).limits.length,2);
  assert(s({...dual(),legacyText:'8000 \u0447 \u0438\u043b\u0438 12 \u043c\u0435\u0441.'}).valid);
