@@ -21,6 +21,10 @@ on:
       - 'test/test_r9_pass7.js'
       - 'test/test_r9_pass7_browser.py'
       - 'test/test_r9_clean_package_browser.py'
+      - 'test/test_r9_1_native_workflow_browser.py'
+      - 'qa/plant-completion-ui.js'
+      - 'ui/checks-settings.js'
+      - 'ui/user-guide.js'
       - 'tools/build_r9_clean_package.py'
       - 'data/demo-data.js'
       - 'manifest.json'
@@ -100,13 +104,14 @@ jobs:
           python test/test_r9_pass5_browser.py
           python test/test_r9_pass6_browser.py
           python test/test_r9_pass7_browser.py
+          python test/test_r9_1_native_workflow_browser.py
       - name: Real extracted clean ZIP smoke test
         run: |
           # Regression tests can generate tracked reports; never package their working tree.
           git status --short --untracked-files=no
           git worktree add --detach "$RUNNER_TEMP/r9-clean-source" HEAD
           python "$RUNNER_TEMP/r9-clean-source/tools/build_r9_clean_package.py" --out "$RUNNER_TEMP/r9-package"
-          python "$RUNNER_TEMP/r9-clean-source/test/test_r9_clean_package_browser.py" "$RUNNER_TEMP/r9-package/LUBRICA_1_0_34_0_R9_RC1.zip"
+          python "$RUNNER_TEMP/r9-clean-source/test/test_r9_clean_package_browser.py" "$RUNNER_TEMP/r9-package/LUBRICA_1_0_34_1_R9_1_RC1.zip"
       - name: Export screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -119,5 +124,6 @@ jobs:
             test-artifacts/routes-r4/*.png
             test-artifacts/routes-r5/*.png
             test-artifacts/routes-r6/*.png
+            test-artifacts/r9-1-native/*.png
           if-no-files-found: warn
           retention-days: 30

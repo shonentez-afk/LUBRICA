@@ -170,3 +170,50 @@
 #actionDialog.r82-manual-wizard .r5-scroll{max-height:none;overflow:visible}
 #actionDialog.r82-manual-wizard .route-create-footer>div{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
 @media(max-width:620px){#actionDialog.r82-manual-wizard .r82-manual-scope,#actionDialog.r82-manual-wizard .r82-manual-group,#actionDialog.r82-manual-wizard .r82-manual-point{grid-template-columns:minmax(0,1fr)}#actionDialog.r82-manual-wizard .r82-manual-group-actions{align-items:stretch}}
+
+/* Integrated plant completion: reuse the existing route-dialog shell, QA cards
+   and native palette. Only layout rules are scoped to this dialog. */
+#plantCompletionDialog{width:min(1120px,96vw);max-width:96vw;max-height:92vh;padding:0;overflow:hidden}
+#plantCompletionDialog .r5-body{display:flex;flex-direction:column;align-items:stretch}
+#plantCompletionDialog .r5-body>*{flex:none;min-width:0}
+#plantCompletionDialog [data-plant-content]{display:grid;gap:10px}
+#plantCompletionDialog .plant-scope-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#plantCompletionDialog .qa-summary{grid-template-columns:repeat(4,minmax(0,1fr))}
+#plantCompletionDialog .plant-tools{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin:9px 0}
+#plantCompletionDialog .plant-tools>label{flex:1 1 185px;min-width:0}
+#plantCompletionDialog label.plant-check{display:flex;align-items:flex-start;gap:8px;font-size:12px;font-weight:600;line-height:1.45;color:var(--ink)}
+#plantCompletionDialog .plant-check input{margin-top:3px}
+#plantCompletionDialog .plant-checks{display:grid;gap:9px;margin:8px 0 12px}
+#plantCompletionDialog .plant-status{padding:9px 11px;background:var(--soft);border:1px solid var(--line);border-radius:8px;font-size:12px;line-height:1.45}
+#plantCompletionDialog .plant-status:empty{display:none}
+#plantCompletionDialog .plant-table{overflow:auto;max-height:46vh;margin:8px 0}
+#plantCompletionDialog .plant-table table{min-width:760px}
+#plantCompletionDialog .plant-table td{vertical-align:top;overflow-wrap:anywhere}
+#plantCompletionDialog .plant-table td small{margin-top:3px}
+#plantCompletionDialog .plant-proof{display:grid;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+#plantCompletionDialog .plant-proof-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#plantCompletionDialog .plant-selection-list{display:grid;gap:6px;max-height:290px;overflow:auto;padding:3px}
+#plantCompletionDialog label.plant-selection-row{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:12px;font-weight:400}
+#plantCompletionDialog .plant-selection-row>span{min-width:0;overflow-wrap:anywhere}
+#plantCompletionDialog .plant-selection-row input{margin-top:3px}
+#plantCompletionDialog .plant-position{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:10px;border:1px solid var(--line);border-radius:8px;margin:8px 0}
+#plantCompletionDialog .plant-position .btn{align-self:end}
+#plantCompletionDialog .plant-native-result{display:grid;gap:9px}
+#plantCompletionDialog .plant-native-result p{margin:2px 0}
+#plantCompletionDialog [hidden]{display:none!important}
+.plant-native-actions{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+#qaTaskCompletionPanel .qa-section-head{flex-wrap:wrap}
+#qaTaskCompletionPanel .qa-section-head>.plant-native-actions{display:flex;flex-direction:row}
+@media(max-width:850px){
+ #plantCompletionDialog .qa-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #plantCompletionDialog .plant-position{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #plantCompletionDialog .r5-body{padding:10px}
+}
+@media(max-width:540px){
+ #plantCompletionDialog .plant-scope-grid,#plantCompletionDialog .plant-proof-grid,#plantCompletionDialog .plant-position{grid-template-columns:1fr}
+ #plantCompletionDialog .r5-shell menu{padding:9px;gap:6px}
+}
+
+/* Keep the existing map toolbar usable with the additional native action. */
+#workspace .compact-map-toolbar{flex-wrap:wrap}
+#workspace .compact-map-controls{flex-wrap:wrap;justify-content:flex-end}

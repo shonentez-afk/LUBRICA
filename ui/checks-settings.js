@@ -57,6 +57,7 @@ function renderSettings(view){
    </header>
    <div class="engineering-defaults-body" id="engineeringDefaultsBody">
     <div class="engineering-defaults-subtitle">Расчётные значения по умолчанию</div>
+    <div class="route-actions"><button type="button" class="btn ghost" id="plantExpertBtn">Инженерный импорт и реестр подтверждений</button></div>
     <div class="engineering-defaults-grid">
      <div class="engineering-field">
       <label for="rBearing">Подшипники · предлагаемый интервал</label>
@@ -107,6 +108,7 @@ function renderSettings(view){
  $("#settingsRestoreRecovery").onclick=restoreRecoverySession;
  $("#settingsRestoreArchived").onclick=restoreArchivedSession;
  $("#openFullGuideCard").onclick=()=>window.LubricaUserGuide?.open?.('overview');
+ $("#plantExpertBtn").onclick=()=>window.LubricaPlantCompletionUI?.open?.("expert");
  $("#resetDemo").onclick=()=>openAction("Восстановить демоданные?","Все локальные изменения будут заменены.",[{label:"Отмена",kind:"ghost"},{label:"Восстановить",kind:"danger",run:()=>{state=LubricaCore.State.startDemo({points:clone(seedPoints),materials:clone(defaultMaterials),rules:clone(defaultRules),project:"Демонстрационная база"});activeDatabaseFileHandle=null;activeDatabaseDirectoryHandle=null;selectedId=state.points[0]?.id||null;renderAll();updateProjectName();toast("Открыта демонстрационная база");renderSettings(view)}}])
 }
 

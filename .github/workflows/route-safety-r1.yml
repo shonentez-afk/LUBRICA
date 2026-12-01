@@ -21,6 +21,10 @@ on:
       - 'test/test_r9_pass7.js'
       - 'test/test_r9_pass8.js'
       - 'tools/build_r9_clean_package.py'
+      - 'qa/plant-completion-ui.js'
+      - 'ui/checks-settings.js'
+      - 'ui/user-guide.js'
+      - 'test/test_r9_1_native_workflow_browser.py'
       - 'data/demo-data.js'
       - 'manifest.json'
       - 'test/test_r9_pass7_browser.py'
@@ -161,14 +165,14 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/r9-clean-source" HEAD
           python "$RUNNER_TEMP/r9-clean-source/tools/build_r9_clean_package.py" --out "$RUNNER_TEMP/r9-package"
           cd "$RUNNER_TEMP/r9-package"
-          sha256sum -c LUBRICA_1_0_34_0_R9_RC1.zip.sha256
-          unzip -tq LUBRICA_1_0_34_0_R9_RC1.zip
+          sha256sum -c LUBRICA_1_0_34_1_R9_1_RC1.zip.sha256
+          unzip -tq LUBRICA_1_0_34_1_R9_1_RC1.zip
       - name: Upload clean R9 candidate ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: LUBRICA_1_0_34_0_R9_RC1
+          name: LUBRICA_1_0_34_1_R9_1_RC1
           path: |
-            ${{ runner.temp }}/r9-package/LUBRICA_1_0_34_0_R9_RC1.zip
-            ${{ runner.temp }}/r9-package/LUBRICA_1_0_34_0_R9_RC1.zip.sha256
+            ${{ runner.temp }}/r9-package/LUBRICA_1_0_34_1_R9_1_RC1.zip
+            ${{ runner.temp }}/r9-package/LUBRICA_1_0_34_1_R9_1_RC1.zip.sha256
           if-no-files-found: error
           retention-days: 30

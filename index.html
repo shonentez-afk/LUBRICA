@@ -47,7 +47,7 @@
       <section class="module-page structure-page">
         <div class="module-header structure-header">
           <div><span class="eyebrow">СТРУКТУРА ПРОЕКТА</span><h1>Структура оборудования</h1><p>Ручное создание завода, линии, участка, оборудования, узла, точки смазки и мероприятия.</p></div>
-          <div class="route-actions"><button class="btn ghost" id="importResultsBtn">Результаты импорта</button><button class="btn secondary" id="structureEditBtn">Изменить</button><button class="btn secondary" id="addPlantBtn">＋ Завод</button><button class="btn primary" id="structureAddBtn">＋ Добавить дочерний</button></div>
+          <div class="route-actions"><button class="btn ghost" id="importResultsBtn">Результаты импорта</button><button class="btn secondary" id="plantStructureBtn">Разбор ТМЦ</button><button class="btn secondary" id="structureEditBtn">Изменить</button><button class="btn secondary" id="addPlantBtn">＋ Завод</button><button class="btn primary" id="structureAddBtn">＋ Добавить дочерний</button></div>
         </div>
         <div class="structure-summary" id="structureSummary"></div>
         <div class="structure-layout">
@@ -100,7 +100,7 @@
               <button class="btn ghost compact-reset" id="clearScopeBtn" title="Сбросить выбор линии и участка">Все</button>
               <button class="btn ghost" id="openStructureBtn">Структура</button>
               <button class="btn ghost" id="columnsBtn">Колонки</button>
-              <button class="btn secondary" id="bulkBtn">Групповое изменение</button>
+              <button class="btn secondary" id="plantCalculateBtn" title="Заполнить нормы по подтверждённым данным">Заполнить нормы</button><button class="btn secondary" id="bulkBtn">Групповое изменение</button>
               <button class="btn primary" id="addPointBtn">＋ Точка смазки</button>
             </div>
           </div>
@@ -241,6 +241,7 @@
   <dialog id="systemDialog" class="system-dialog"></dialog>
   <dialog id="actionDialog"></dialog>
   <dialog id="routeExecutionDialog" class="route-execution-dialog"></dialog>
+  <dialog id="plantCompletionDialog" class="route-execution-dialog plant-completion-dialog" aria-labelledby="plantCompletionTitle"></dialog>
   <dialog id="routePlanningDialog" class="route-planning-dialog"></dialog>
   <dialog id="structureDialog" class="structure-dialog"></dialog>
   <dialog id="analogDialog" class="analog-dialog"></dialog>
