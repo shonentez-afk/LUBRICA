@@ -544,23 +544,31 @@ function preview(input,options={}){
   }
   for(const n of d.nodes.filter(x=>!oldNodes.has(x.id)))allow.nodes.add(n.id);
  }
+ // Read-only accounting for the preview. It must not change eligibility or
+ // weaken protected norms; every scoped task gets one outcome.
+ const fillDiagnostics={scoped:0,protected:0,conflict:0,alreadyHandled:0,outside:0,unsupported:0,motor:0,unchanged:0,filled:0};
  if(options.fill===true){
   const blockedPoints=new Set(audit.rows.filter(r=>r.status==='conflict'||r.status==='out_of_scope').flatMap(r=>r.pointIds));
   for(const t of d.tasks){
-   if(protectedSet.tasks.has(t.id)||protectedSet.points.has(t.lubricationPointId)||terminal(t)||blockedPoints.has(t.lubricationPointId)||allow.tasks.has(t.id))continue;
-   const p=pts.get(t.lubricationPointId),e=p&&scopeOf(d,p);if(!e||!inScope({lineId:e.lineId,areaId:e.areaId}))continue;
-   if(!global.LubricaStructureContext.activityTypesByCategory[p.category]?.includes(t.activityType))continue;
-   const motor=p.category==='bearing'&&global.LubricaMotorUI?.motorContext?.(p,d);if(motor&&!p.motorService)continue;
+   const p=pts.get(t.lubricationPointId),owner=p&&equipment.get(p.equipmentId);
+   if(!owner||!inScope({lineId:owner.lineId,areaId:owner.areaId}))continue;
+   fillDiagnostics.scoped++;
+   if(protectedSet.tasks.has(t.id)||protectedSet.points.has(t.lubricationPointId)||terminal(t)){fillDiagnostics.protected++;continue;}
+   if(blockedPoints.has(t.lubricationPointId)){fillDiagnostics.conflict++;continue;}
+   if(allow.tasks.has(t.id)){fillDiagnostics.alreadyHandled++;continue;}
+   const e=scopeOf(d,p);if(!e){fillDiagnostics.outside++;continue;}
+   if(!global.LubricaStructureContext.activityTypesByCategory[p.category]?.includes(t.activityType)){fillDiagnostics.unsupported++;continue;}
+   const motor=p.category==='bearing'&&global.LubricaMotorUI?.motorContext?.(p,d);if(motor&&!p.motorService){fillDiagnostics.motor++;continue;}
    const v=motor?{...motorValues(p,t,d),confirmedSaved:true}:savedValues(p,t),fallback=blank(t.quantity?.calculated)&&blank(t.quantity?.approved)&&!positive(v.quantity)&&!motor?referenceFor(p,t,d):null;
    const fields=applyValues(t,{...fallback,...v,quantity:v.quantity??fallback?.quantity,unit:v.unit??fallback?.unit,quantitySource:v.quantitySource??fallback?.quantitySource});
    if(C.activityNeedsMaterial(t.activityType)&&blank(t.materialId)&&blank(t.materialName)&&p.targetMaterialId){const mat=d.materials.find(x=>x.id===p.targetMaterialId&&x.status==='active'&&x.approved===true);if(mat){t.materialMode='point_target';t.materialId=mat.id;t.materialName=mat.name;fields.push('materialId')}}
-   if(fields.length){allow.tasks.add(t.id);changes.push({kind:'task_fill',id:t.id,name:p.name+' — '+t.operation,detail:fields.join(', '),quantity:t.quantity?.calculated??null,unit:t.quantity?.unit||'',interval:t.schedule?.legacyText||'',intervalHours:t.schedule?.calculatedHours??null,intervalMonths:t.schedule?.calculatedCalendarMonths??null,source:t.quantity?.source||t.schedule?.source||''})}
+   if(fields.length){fillDiagnostics.filled++;allow.tasks.add(t.id);changes.push({kind:'task_fill',id:t.id,name:p.name+' — '+t.operation,detail:fields.join(', '),quantity:t.quantity?.calculated??null,unit:t.quantity?.unit||'',interval:t.schedule?.legacyText||'',intervalHours:t.schedule?.calculatedHours??null,intervalMonths:t.schedule?.calculatedCalendarMonths??null,source:t.quantity?.source||t.schedule?.source||''})}else fillDiagnostics.unchanged++;
   }
  }
  prepareAnalogs(input,d,options,audit,allow,changes);
  const g=guard(input,d,allow);if(!g.ok)return{ok:false,errors:g.issues};
  const summary={repairedLinks:changes.filter(x=>x.kind==='repair_link').length,motors:changes.filter(x=>x.kind==='motor').length,oscillating:changes.filter(x=>x.kind==='oscillating').length,central:changes.filter(x=>x.kind==='central').length,fans:changes.filter(x=>x.kind==='fan').length,profiles:changes.filter(x=>x.kind==='profile').length,classification:changes.filter(x=>x.kind==='classification').length,context:changes.filter(x=>x.kind==='context').length,createdPoints:changes.filter(x=>x.kind==='point').length,createdTasks:changes.filter(x=>x.kind==='task_new').length,filledTasks:changes.filter(x=>x.kind==='task_fill').length,analogs:changes.filter(x=>x.kind==='analog').length,changes:changes.length};
- const report={ok:true,summary,changes,warnings,requiresConfirmation:true,createsApprovedTasks:false,changesRoutes:false};plans.set(report,{before,working:d,allow});return report;
+ const report={ok:true,summary,changes,warnings,...(options.fill===true?{fillDiagnostics}:{}),requiresConfirmation:true,createsApprovedTasks:false,changesRoutes:false};plans.set(report,{before,working:d,allow});return report;
  }catch(e){return{ok:false,errors:[text(e.message||e)]}}
 }
 function apply(input,report){const p=plans.get(report);if(!p||JSON.stringify(input)!==p.before)throw Error('База или предпросмотр изменились. Выполните анализ повторно.');const result=clone(p.working),g=guard(input,result,p.allow);if(!g.ok)throw Error(g.issues.join('; '));return{database:result,summary:report.summary};}

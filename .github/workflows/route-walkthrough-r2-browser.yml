@@ -111,7 +111,7 @@ jobs:
           git status --short --untracked-files=no
           git worktree add --detach "$RUNNER_TEMP/r9-clean-source" HEAD
           python "$RUNNER_TEMP/r9-clean-source/tools/build_r9_clean_package.py" --out "$RUNNER_TEMP/r9-package"
-          python "$RUNNER_TEMP/r9-clean-source/test/test_r9_clean_package_browser.py" "$RUNNER_TEMP/r9-package/LUBRICA_1_0_34_1_R9_1_RC1.zip"
+          python "$RUNNER_TEMP/r9-clean-source/test/test_r9_clean_package_browser.py" "$RUNNER_TEMP/r9-package/LUBRICA_1_0_34_1_R9_1_RC2.zip"
       - name: Export screenshots
         if: always()
         uses: actions/upload-artifact@v4

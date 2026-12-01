@@ -12,6 +12,13 @@ function install(panel,getDb,lineId,refresh,options={}){const native=!!options.n
  }
  const q=k=>box.querySelector('[data-ac-'+k+']')||options.footer?.querySelector('[data-ac-'+k+']'),selected=new Set();let data=null,plan=null,page=0,scope='',snapshot='';
  function invalidate(){plan=null;q('apply').disabled=true;q('export-preview').disabled=true;q('result').textContent=L.newPreview;}
+ function finish(change){
+  plan=null;q('apply').disabled=true;q('export-preview').disabled=true;
+  const done=change.kind==='undo'?'Утверждение отменено.':'Мероприятия утверждены в рабочей базе.';
+  q('result').textContent=done;
+  try{global.LubricaApp?.refreshFromCore?.();if(native)global.LubricaApp?.renderAll?.();global.LubricaApp?.showToast?.(done);refresh?.(change);}
+  catch(e){const msg=done+' Не удалось обновить экран: '+e.message+'. Перейдите в другой раздел и вернитесь. Сохраните JSON.';q('result').textContent=msg;global.LubricaApp?.showToast?.(msg,'warn');}
+ }
  function download(name,x){const u=URL.createObjectURL(new Blob([JSON.stringify(x,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),200);}
  function render(){if(!data?.ok){q('rows').textContent=(data?.errors||[]).join('; ');return;}const f=q('state').value,term=q('search').value.trim().toLowerCase(),rows=data.rows.filter(r=>(!f||f==='legacy'&&r.legacyWarnings.length||f===r.status)&&(!term||[r.taskId,r.equipmentName,r.pointName,r.operation,r.lineName,r.areaName,r.materialName].join(' ').toLowerCase().includes(term)));const n=Math.max(1,Math.ceil(rows.length/30));page=Math.max(0,Math.min(page,n-1));q('count').textContent=L.count+': '+rows.length+' / '+L.selected+': '+selected.size+' / '+(page+1)+' / '+n;q('prev').disabled=page===0;q('next').disabled=page===n-1;
  if(native){
@@ -26,9 +33,14 @@ function install(panel,getDb,lineId,refresh,options={}){const native=!!options.n
  box.addEventListener('toggle',()=>{if(box.open&&(!data||snapshot!==JSON.stringify(getDb())||scope!==scopeKey()))analyze();});q('refresh').onclick=analyze;q('search').oninput=()=>{page=0;render()};q('state').onchange=()=>{page=0;render()};q('prev').onclick=()=>{page--;render()};q('next').onclick=()=>{page++;render()};q('clear').onclick=()=>{selected.clear();q('proof').checked=false;invalidate();render()};for(const k of ['reason','reference','proof'])q(k).addEventListener('input',()=>{if(k!=='proof')q('proof').checked=false;invalidate()});
  const control=panel.querySelector('[data-r9-line]');control?.addEventListener('change',()=>{data=null;selected.clear();invalidate();if(box.open)analyze();});
  q('preview').onclick=()=>{try{if(snapshot!==JSON.stringify(getDb())||scope!==scopeKey())throw Error(L.stale);plan=A.preview(getDb(),[...selected],{confirmed:q('proof').checked,reason:q('reason').value,sourceReference:q('reference').value},scopeObj());q('apply').disabled=!plan.ok;q('export-preview').disabled=!plan.ok;q('result').innerHTML=plan.ok?'<b>'+L.staged+' '+plan.summary.approved+'</b>'+plan.changes.slice(0,30).map(r=>'<p>'+esc(r.taskId+' / '+r.pointName+' / '+r.operation+' / '+(r.quantity??'\u2014')+' '+r.unit+' / '+r.interval)+'</p>').join('')+(native?'<small>Показано '+Math.min(30,plan.changes.length)+' из '+plan.changes.length+'. Проверьте полный список перед утверждением.</small>':''):esc(plan.errors.join('; '));if(native)q('result').scrollIntoView({block:'nearest'});}catch(e){invalidate();q('result').textContent=e.message;}};
- q('apply').onclick=()=>{try{if(scope!==scopeKey()||!plan?.ok)throw Error(L.newPreview);if(!global.confirm(L.confirm+' '+plan.summary.approved))return;const summary=plan.summary;A.commit(plan);global.LubricaApp?.showToast?.(L.success);global.LubricaApp?.refreshFromCore?.();refresh?.({kind:'apply',summary});}catch(e){invalidate();q('result').textContent=e.message;}};
+ q('apply').onclick=()=>{
+  let summary,changes;
+  try{if(scope!==scopeKey()||!plan?.ok)throw Error(L.newPreview);if(!global.confirm(L.confirm+' '+plan.summary.approved))return;summary=plan.summary;changes=plan.changes;const applied=A.commit(plan);if(!applied.changed)throw Error('Нет мероприятий для утверждения.');}
+  catch(e){invalidate();q('result').textContent='Утверждение не выполнено: '+e.message;return;}
+  finish({kind:'apply',summary,changes});
+ };
  function csv(name,rows){const cell=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};const list=[['ID','Оборудование','Точка','Операция','Количество','Единица','Периодичность','Состояние','Замечания'],...rows.map(r=>[r.taskId,r.equipmentName,r.pointName,r.operation,r.quantity,r.unit,r.interval,r.status,[...(r.errors||[]),...(r.legacyWarnings||[])].map(e=>e.message).join('; ')])];const u=URL.createObjectURL(new Blob(['\ufeff',list.map(r=>r.map(cell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),200);}
- q('export').onclick=()=>{if(data?.ok){if(native)csv('LUBRICA_Мероприятия.csv',data.rows);else download('LUBRICA_R9_acceptance.json',data)}};q('export-preview').onclick=()=>{if(plan?.ok){if(native)csv('LUBRICA_Предпросмотр_утверждения.csv',plan.changes);else download('LUBRICA_R9_acceptance_preview.json',plan)}};q('undo').onclick=()=>{try{if(global.confirm(L.undo+'?')){A.undo();global.LubricaApp?.refreshFromCore?.();refresh?.({kind:'undo'})}}catch(e){q('result').textContent=e.message;}};
+ q('export').onclick=()=>{if(data?.ok){if(native)csv('LUBRICA_Мероприятия.csv',data.rows);else download('LUBRICA_R9_acceptance.json',data)}};q('export-preview').onclick=()=>{if(plan?.ok){if(native)csv('LUBRICA_Предпросмотр_утверждения.csv',plan.changes);else download('LUBRICA_R9_acceptance_preview.json',plan)}};q('undo').onclick=()=>{try{if(!global.confirm(L.undo+'?'))return;A.undo();}catch(e){q('result').textContent='Отмена не выполнена: '+e.message;return;}finish({kind:'undo'});};
  if(native)analyze();
 }
 global.LubricaPlantAcceptanceUI=Object.freeze({install});

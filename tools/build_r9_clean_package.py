@@ -15,7 +15,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "1.0.34.1"
-PREFIX = "LUBRICA_1_0_34_1_R9_1_RC1"
+PREFIX = "LUBRICA_1_0_34_1_R9_1_RC2"
 DIRS = set("assets bearings calculations checklist components conveyors core data export fans import js lubrication machines materials motors oscillating qa rotating routes structure ui vendor".split())
 TOP = {"index.html", "manifest.json", "Создать ярлык LUBRICA.bat"}
 JSON_FILES = {"manifest.json", "assets/guide/capture-manifest.json"}
@@ -80,7 +80,7 @@ def build(output):
     if git("status", "--porcelain", "--untracked-files=no").strip():
         raise ValueError("Build from a clean Git checkout, not an edited working tree")
     files["R9_README.txt"] = (
-        "LUBRICA 1.0.34.1 RC1 — R9.1\n"
+        "LUBRICA 1.0.34.1 RC2 — R9.1\n"
         f"Source commit: {commit}\n"
         "Проверочный кандидат, не утверждённая производственная версия.\n"
         "Разбор ТМЦ — Структура/Кандидаты; заполнение норм — Карта; утверждение — Контроль.\n"

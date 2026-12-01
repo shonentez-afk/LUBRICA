@@ -7,3 +7,5 @@ PASS previous baseline full regression 46611891048; PASS Chromium and extracted 
 New actual application UI test: test/test_r9_1_native_workflow_browser.py.
 Required: existing regression, native end-to-end file://, scoped transactions and layout, clean ZIP and checksum, extracted ZIP boot/save/reopen.
 Manual Windows Edge and private plant acceptance: OPEN.
+
+Observed RC1 head 4ca8acb2ac9c33e5da0e91e8398bac51af63592e: full regression 46616772317 SUCCESS, Chromium 46616772337 SUCCESS, artifact 15470741785. User reported application issue after acceptance. RC2 adds actual map DOM verification for commit and approval, post-transaction refresh, visible result and save action, fill skip diagnostics. RC2 CI pending; do not treat RC1 as evidence of corrected UI. Factory acceptance remains OPEN.

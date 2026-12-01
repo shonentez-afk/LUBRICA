@@ -71,7 +71,15 @@ function open(mode,initial={}){
   if(!valid()){message('Выберите область работы. До этого пакет не может быть подготовлен.');return;}
   const now=getDb(),{lineId,areaId}=scope();
   if(!now||global.LubricaCore.State.isDemo()){message('Рабочая база больше не открыта.');return;}
-  if(result){const count=result.summary?.changes??result.summary?.approved;message(result.kind==='undo'?'Последняя операция отменена. Данные обновлены.':'Изменения применены'+(count!=null?' ('+count+')':'')+'. Проверьте обновлённые данные; сохраните JSON.');}
+  if(result){
+   const count=result.summary?.changes??result.summary?.approved;
+   const text=result.kind==='undo'?'Последняя операция отменена. Данные обновлены.':'Изменения применены'+(count!=null?' ('+count+')':'')+' в рабочей базе. Карта и активный раздел обновлены.';
+   message(text+' Для записи в файл сохраните JSON.');
+   const s=result.summary||{},entries=arr(result.changes);
+   if(result.kind==='apply'&&s.changes!=null){const line=document.createElement('p');line.textContent='Новых точек: '+(s.createdPoints||0)+' · новых мероприятий: '+(s.createdTasks||0)+' · дополнено мероприятий: '+(s.filledTasks||0)+' · классификация / конструктивный контекст: '+((s.classification||0)+(s.context||0))+'.';q('message').append(line);}
+   if(entries.length){const detail=document.createElement('details');detail.innerHTML='<summary>Что записано в базу · '+entries.length+'</summary>'+entries.slice(0,30).map(x=>'<p>'+esc(x.name||[x.equipmentName,x.pointName,x.operation].filter(Boolean).join(' · ')||x.id||x.taskId)+' — '+esc(x.detail||x.interval||'Утверждено')+'</p>').join('')+(entries.length>30?'<small>Показаны первые 30 изменений.</small>':'');q('message').append(detail);}
+   if(typeof global.exportJson==='function')q('message').append(button('Сохранить JSON',()=>{close();global.exportJson();},{className:'btn secondary','data-plant-save':'1'}));
+  }
   try{
    const next=q('next'),opts={native:true,mode,areaId:()=>scope().areaId,footer,openTask:id=>go('workspace',id),refreshScope:()=>scope()};
    const refreshed=r=>mount(r||{kind:'apply'});

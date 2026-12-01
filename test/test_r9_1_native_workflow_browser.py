@@ -29,6 +29,9 @@ function addBearing(d,i,{review=false,line='L1',interval='7 дней'}={}){const
 function prepared(d,i=1){addBearing(d,i,{review:true});const t=d.tasks.at(-1);t.quantity={approved:'',calculated:8,unit:'\u0433',source:'Synthetic checked OEM dose'};t.schedule={calculatedHours:500,rule:'hours',source:'Synthetic checked OEM interval'};return t;}
 const d=fixture();
 prepared(d,1);prepared(d,2);
+const t1=d.tasks.find(t=>t.id==='T1'),p1=d.lubricationPoints.find(p=>p.id==='P1');
+p1.bearing.calculation={calculatedRelubeDoseG:8,relubeDoseSource:'Synthetic checked OEM dose',calculatedRelubeIntervalHours:500,relubeIntervalSource:'Synthetic checked OEM interval',rule:'hours'};
+t1.quantity={approved:'',unit:'г',source:''};t1.schedule={rule:'unspecified',source:''};
 const e2=d.equipment.find(e=>e.id==='E2');e2.lineId='L2';e2.areaId='A2';
 d.areas[0].name='Одинаковый участок';d.areas[1].name='Одинаковый участок';
 d.equipment.push({id:'EA3',name:'Станок QA подтверждение',externalCode:'EQ-A3',lineId:'L1',areaId:'A1',equipmentType:'other',status:'active'});
@@ -76,6 +79,8 @@ return JSON.stringify(d);
     assert page.evaluate("JSON.stringify(LubricaCore.State.getDatabase().components.find(c=>c.id==='CB2'))")==other
     assert page.evaluate("() => {const d=LubricaCore.State.getDatabase();return d.tasks.length===3&&d.tasks.every(t=>t.approvalStatus==='review')&&!d.routes.length}")
     assert 'Изменения применены' in dlg.locator('[data-plant-message]').inner_text()
+    assert page.locator('#pointsBody tr[data-id]').count()==3
+    assert dlg.locator('[data-plant-save]').is_visible()
     dlg.get_by_role('button',name='Перейти к заполнению норм',exact=True).click()
     page.wait_for_function("document.getElementById('plantCompletionDialog').dataset.plantMode==='map'")
     assert dlg.is_visible()
@@ -86,9 +91,23 @@ return JSON.stringify(d);
     assert not dlg.locator('[data-manifest]').is_visible()
     assert dlg.locator('[data-sp-search]').count()==0
     before=page.evaluate('JSON.stringify(LubricaCore.State.getDatabase())')
+    row=page.locator('#pointsBody tr[data-id="T1"]')
+    assert not row.locator('[data-col="qty"]').text_content().strip()
     dlg.locator('[data-preview]').click()
     assert page.evaluate('JSON.stringify(LubricaCore.State.getDatabase())')==before
+    assert dlg.locator('[data-apply]').is_enabled(),dlg.locator('[data-result]').inner_text()
+    assert 'Дополнено: 1' in dlg.locator('[data-result]').inner_text()
     page.screenshot(path=str(OUT/'02-map-preview.png'))
+    dlg.locator('[data-apply]').click()
+    assert page.evaluate("LubricaCore.State.getDatabase().tasks.find(t=>t.id==='T1').quantity.calculated===8")
+    assert '8 г' in row.locator('[data-col="qty"]').text_content()
+    assert '500 ч' in row.text_content()
+    assert 'Изменения применены' in dlg.locator('[data-plant-message]').inner_text()
+    assert dlg.locator('[data-plant-save]').is_visible()
+    # The same action is idempotent and clearly explains why nothing is written.
+    dlg.locator('[data-preview]').click()
+    assert dlg.locator('[data-apply]').is_disabled()
+    assert 'без допустимых новых значений' in dlg.locator('[data-result]').inner_text()
     dlg.get_by_role('button',name='Утвердить мероприятия',exact=True).click()
     page.wait_for_function("document.getElementById('plantCompletionDialog').dataset.plantMode==='acceptance'")
     assert dlg.locator('[data-plant-line]').input_value()=='L1'
@@ -110,6 +129,8 @@ return JSON.stringify(d);
     page.wait_for_function("LubricaCore.State.getDatabase().tasks.find(t=>t.id==='T1').approvalStatus==='approved'")
     assert page.evaluate("LubricaCore.State.getDatabase().tasks.find(t=>t.id==='T2').approvalStatus==='review'")
     assert page.evaluate("LubricaCore.State.getDatabase().routes.length===0")
+    assert page.locator('#pointsBody tr[data-id="T1"] .status-pill').evaluate("(el)=>el.classList.contains('ready')")
+    assert 'Изменения применены' in dlg.locator('[data-plant-message]').inner_text()
     dlg.locator('menu [data-plant-close]').click()
     assert page.locator('#programQA').evaluate("(el)=>el.classList.contains('active')")
     page.locator('#programQA [data-ready-line]').select_option('L2')
