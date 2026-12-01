@@ -76,6 +76,7 @@ function quantity(t){
  return clean(q)!==''&&Number.isFinite(n)&&n>0;
 }
 function interval(t){
+ if(global.LubricaRouteAutoGrouping?.executableSpec?.(t))return true;
  return !!(clean(t?.schedule?.legacyText)||clean(t?.schedule?.interval)||
   clean(t?.interval)||clean(t?.legacy?.interval)||t?.schedule?.strategy==='По состоянию');
 }

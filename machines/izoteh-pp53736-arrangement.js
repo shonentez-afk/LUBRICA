@@ -126,7 +126,13 @@ function upsertPoint(database,root,component,spec){
  if(!t){t={id:Core.IDs.nextFrom(database.tasks,'TASK',6),lubricationPointId:p.id,activityType,operation,materialMode:global.LubricaStructureContext?.activityNeedsMaterial?.(activityType)?'explicit':'none',materialName:'',materialId:null,toolId:null,quantity:{approved:'',unit:spec.category==='gearbox_oil'?'л':'г'},schedule:{legacyText:'',strategy:'По наработке'},approvalStatus:'review',verified:false,source:'Izoteh PP-53736 OEM constructor',origin:'machine_profile',machineProfileId:PROFILE.id,machineProfileOriginKey:taskKey};database.tasks.push(t)}
  t.lubricationPointId=p.id;t.activityType=activityType;t.operation=operation;t.machineProfileId=PROFILE.id;t.machineProfileOriginKey=taskKey;t.machineOemSourceIds=[...PROFILE.sourceIds];t.schedule=t.schedule||{};if(spec.intervalHours){/* The explicit machine OEM runtime interval is authoritative in this constructor.
     Remove the previous active calendar fields, never the raw OEM evidence. */
-   t.schedule.strategy='По наработке';t.schedule.runtimeHours=spec.intervalHours;t.schedule.runtimeUnit='hours';t.schedule.calendarValue=null;t.schedule.calendarUnit=null;t.schedule.calculatedHours=spec.intervalHours;t.schedule.approvedHours=spec.intervalHours;t.schedule.legacyText=`${spec.intervalHours} ч`;t.schedule.source='Izoteh PP-53736';}if(spec.firstChangeHours)t.schedule.firstChangeHours=spec.firstChangeHours;else if(spec.rawInterval==='5000/500 h')t.schedule.firstChangeHours=null;if(spec.rawInterval)t.schedule.machineOemRawInterval=spec.rawInterval;
+   t.schedule.strategy='По наработке';t.schedule.runtimeHours=spec.intervalHours;t.schedule.runtimeUnit='hours';t.schedule.calendarValue=null;t.schedule.calendarUnit=null;t.schedule.calculatedHours=spec.intervalHours;t.schedule.approvedHours=spec.intervalHours;t.schedule.legacyText=`${spec.intervalHours} ч`;t.schedule.source='Izoteh PP-53736';}if(spec.firstChangeHours)t.schedule.firstChangeHours=spec.firstChangeHours;else if(spec.rawInterval==='5000/500 h'){
+  // The chosen machine-specific working rule supersedes generic calculated
+  // calendar limits from an older profile. Keep the ambiguous source verbatim;
+  // validateProtected rejects any change to approved/history-bound records.
+  for(const field of ['firstChangeHours','calculatedCalendarMonths','approvedCalendarMonths','calculatedMonths','calculatedDays','approvedDays','calculatedCalendarMonthsMin','calculatedCalendarMonthsMax','approvedCalendarMonthsMin','approvedCalendarMonthsMax','calculatedMachineCycles','approvedMachineCycles','calculatedCycles','approvedCycles'])if(t.schedule[field]!=null)t.schedule[field]=null;
+  t.schedule.firstChangeHours=null;t.schedule.conditionBased=false;t.schedule.rule='hours';
+ }if(spec.rawInterval)t.schedule.machineOemRawInterval=spec.rawInterval;
  return {point:p,task:t,key};
 }
 // A previous machine-profile replacement could leave a missing point ID in the

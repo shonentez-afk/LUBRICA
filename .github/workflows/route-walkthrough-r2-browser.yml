@@ -18,6 +18,8 @@ on:
       - 'test/test_r9_pass5.js'
       - 'routes/route-complex-cadence*.js'
       - 'test/test_r9_pass6.js'
+      - 'test/test_r9_pass7.js'
+      - 'test/test_r9_pass7_browser.py'
       - 'test/test_r9_pass6_browser.py'
       - 'test/test_r9_pass5_browser.py'
       - 'machines/izoteh-pp53736-arrangement.js'
@@ -93,6 +95,7 @@ jobs:
           python test/test_r9_pass4_browser.py
           python test/test_r9_pass5_browser.py
           python test/test_r9_pass6_browser.py
+          python test/test_r9_pass7_browser.py
       - name: Export screenshots
         if: always()
         uses: actions/upload-artifact@v4

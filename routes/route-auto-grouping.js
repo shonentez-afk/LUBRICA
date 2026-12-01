@@ -116,8 +116,19 @@
    const key=JSON.stringify([1,kind,rule,limits,first,range,raw,source,clean(s.strategy)]);
    return {kind,key,rule,source,raw,limits,firstHours:first,range,errors:[...new Set(errors)],valid:errors.length===0};
  }
+ // Explicit execution opt-in. The group represents the entire technical
+ // rule, not the current phase, counter reading, source document or due date.
+ function executableSpec(t,c=complexCadence(t)){
+   const b=t?.r9ComplexBasis;if(!c?.valid||c.kind==='nonperiodic'||b?.version!==1||b.confirmed!==true||b.executionConfirmed!==true||b.ruleKey!==c.key)return null;
+   if(c.range&&(!Number.isSafeInteger(b.selectedMonths)||b.selectedMonths<c.range.min||b.selectedMonths>c.range.max))return null;
+   const limits=c.range?[{kind:c.range.kind,value:b.selectedMonths}]:c.limits;
+   const key='complex:'+JSON.stringify([c.kind,limits,c.firstHours,c.range?b.selectedMonths:null]);
+   const label=(global.LubricaComplexCadence?.description?.(c)||c.raw||c.kind)+(c.range?' ('+b.selectedMonths+' \u043c\u0435\u0441.)':'');
+   return{ok:true,kind:'complex',value:1,key,label,complex:c};
+ }
  function scheduleFor(t){
-   const complex=complexCadence(t),simple=simpleScheduleFor(t);
+   const complex=complexCadence(t),simple=simpleScheduleFor(t),executable=executableSpec(t,complex);
+   if(executable)return executable;
    // Preserve the established diagnostic contract for already rejected input.
    // Valid richer schedules still get a distinct monitor-only rejection.
    if(complex&&!simple.ok&&(!complex.valid||simple.code==='NON_PERIODIC'))return {...simple,complex};
@@ -155,5 +166,5 @@
   if(!R)return{ok:false,code:'AUTOMATION_REQUIRED',reason:'Модуль автоматизации маршрутов недоступен',groups:[],issues:[],token:''};
   return R.reconcile(d,o,engine);
  }
- global.LubricaRouteAutoGrouping=Object.freeze({MODE,serviceFor,scheduleFor,complexCadence,simpleScheduleFor,parseText:textSpec,describe,routeKey,matches,preview,workingRoutes,openPlan,runningTask,taskReserved,routeLocked,ownership});
+ global.LubricaRouteAutoGrouping=Object.freeze({MODE,serviceFor,scheduleFor,complexCadence,executableSpec,simpleScheduleFor,parseText:textSpec,describe,routeKey,matches,preview,workingRoutes,openPlan,runningTask,taskReserved,routeLocked,ownership});
 })(window);

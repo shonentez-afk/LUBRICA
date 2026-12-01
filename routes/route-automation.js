@@ -54,7 +54,7 @@
  }
  function earlyDate(t,d,due,index=null){
   const technical=A().scheduleFor(t),b=D().parseBasis(t,d,index),s=b.ok&&b.planningMode==='calendar_runtime'?{ok:true,kind:'days',value:b.interval}:technical,p=policy(t,d,index);
-  if(!s?.ok||s.kind==='runtime_hours'||!p.earlyReason||!integer(p.earlyDays,1,90))return due;
+  if(!s?.ok||['runtime_hours','complex'].includes(s.kind)||!p.earlyReason||!integer(p.earlyDays,1,90))return due;
   const limit=s.kind==='days'?s.value-1:28*s.value-1;
   return p.earlyDays<=limit?add(due,-p.earlyDays):due;
  }
@@ -82,9 +82,10 @@
   const issue=(id,code,message,routeId='')=>issues.push({taskId:id,code,message,routeId});
   for(const [id,g] of valid){if(!groupScope(g,o))continue;if(!groups.has(g.key))groups.set(g.key,{...g,ids:[]});groups.get(g.key).ids.push(id)}
   for(const r of working){if(!D().typed(r)||!groupScope(r,o))continue;const k=key(r);if(!groups.has(k))groups.set(k,{key:k,lineId:r.lineId,areaId:r.areaId,name:r.name||r.code||r.id,groupingMode:r.groupingMode,serviceKey:r.serviceKey,serviceLabel:r.serviceLabel,scheduleKey:r.scheduleKey,interval:r.interval,ids:[]})}
+  const protectedComplex=(r,id)=>{const t=ix.get(String(id))?.task;if(!A().complexCadence?.(t))return false;const next=valid.get(String(id));return !next||r.status==='active'&&next.key!==A().routeKey(r);};
   const blocked=new Map();
   for(const [k,rs] of routeByKey){
-   if(rs.some(r=>arr(r.taskIds).some(id=>A().complexCadence?.(ix.get(String(id))?.task))))blocked.set(k,'\u0421\u043b\u043e\u0436\u043d\u044b\u0439 \u0442\u0435\u0445\u043d\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u0440\u0435\u0433\u043b\u0430\u043c\u0435\u043d\u0442: \u0441\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c \u0441\u043e\u0441\u0442\u0430\u0432, \u0443\u0442\u043e\u0447\u043d\u0438\u0442\u044c \u0441\u0440\u043e\u043a\u0438');
+   if(rs.some(r=>arr(r.taskIds).some(id=>protectedComplex(r,id))))blocked.set(k,'\u0421\u043b\u043e\u0436\u043d\u044b\u0439 \u0442\u0435\u0445\u043d\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u0440\u0435\u0433\u043b\u0430\u043c\u0435\u043d\u0442: \u0441\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c \u0441\u043e\u0441\u0442\u0430\u0432, \u0443\u0442\u043e\u0447\u043d\u0438\u0442\u044c \u0441\u0440\u043e\u043a\u0438');
    else if(rs.length>1)blocked.set(k,'Несколько маршрутов одной группы');
    else if(!editable(rs[0]))blocked.set(k,'Ручной маршрут, другой охват или незавершённое задание');
    else if(uniq(rs[0].taskIds).length!==arr(rs[0].taskIds).length||uniq(rs[0].taskIds).some(id=>(owners.get(id)||[]).length>1||excluded.has(id)||own.reserved.has(id)))blocked.set(k,'Дубли или противоречивые ручные исключения');
@@ -118,7 +119,7 @@
    const contentSig=JSON.stringify(next.map(id=>{const c=ix.get(id),t=c?.task;return [id,t?.materialId,t?.materialName,t?.materialMode,t?.quantity,t?.toolId,c?.lp?.targetMaterialId,rawPolicy(t),taskMinutes(t,d,r||g,ix),config(d).transitionMinutes]}));
    const different=JSON.stringify(old)!==JSON.stringify(next),metadataChanged=!!r&&r.automationContent!==contentSig;
    let action='none',why='';
-   if(reason){if(adds.length||removed.length||rs.length>1||metadataChanged||o.applyOrder===true&&different||rs.some(x=>arr(x.taskIds).some(id=>A().complexCadence?.(ix.get(String(id))?.task)))){action='blocked';why=reason}}
+   if(reason){if(adds.length||removed.length||rs.length>1||metadataChanged||o.applyOrder===true&&different||rs.some(x=>arr(x.taskIds).some(id=>protectedComplex(x,id)))){action='blocked';why=reason}}
    else if(!next.length&&r){action='archive';why='В группе не осталось готовых мероприятий; история сохранится'}
    else if(!r&&next.length)action='create';
    else if(r&&next.length&&(different||metadataChanged||r.status!==nextStatus)){action='update';if(nextStatus==='draft'&&r.status==='active')why='Новые/изменённые мероприятия требуют исходных сроков; маршрут станет черновиком';else if(metadataChanged&&!different)why='Сверены материал, нормы, условия и трудоёмкость; будет зафиксирована новая ревизия'}
@@ -158,7 +159,7 @@
     const t=ix.get(id).task,s=A().scheduleFor(t),old=policy(t,d),next={...old,key:D().signature(t,d,ix)};
     if(p.access==='normal'||p.access==='ppr')next.access=p.access;
     if(str(p.earlyDays)!==''){
-     const b=D().parseBasis(t,d,ix),effective=b.ok&&b.planningMode==='calendar_runtime'?{kind:'days',value:b.interval}:s,limit=effective.kind==='runtime_hours'?0:Math.min(90,effective.kind==='days'?effective.value-1:28*effective.value-1);
+     const b=D().parseBasis(t,d,ix),effective=b.ok&&b.planningMode==='calendar_runtime'?{kind:'days',value:b.interval}:s,limit=['runtime_hours','complex'].includes(effective.kind)?0:Math.min(90,effective.kind==='days'?effective.value-1:28*effective.value-1);
      if(!integer(p.earlyDays,0,limit)||Number(p.earlyDays)>0&&!str(p.earlyReason)){const c=ix.get(id),name=[c?.eq?.name,c?.lp?.name].filter(Boolean).join(' · ')||id;return {...fail('EARLY_INVALID',Number(p.earlyDays)>0&&!str(p.earlyReason)?'Укажите основание досрочного допуска или оставьте поле дней пустым.':effective.kind==='runtime_hours'?'Для обслуживания по моточасам нельзя задать досрочный допуск. Выберите подходящие календарные мероприятия.':'Досрочный допуск превышает допустимый для интервала. Уменьшите число дней или выберите подходящие мероприятия.'),details:[{taskId:id,message:name+' · '+(s.label||s.key)+' · максимально '+limit+' дн.'}]}}
      next.earlyDays=Number(p.earlyDays);next.earlyReason=next.earlyDays?str(p.earlyReason):'';
     }
@@ -167,7 +168,7 @@
    }
   }
   for(const id of allScopeIds){
-   const t=ix.get(id).task,existingBasis=D().parseBasis(t,d,ix),requested=o.batchByKey?.get(valid.get(id)?.key)?.initial;if(existingBasis.ok){if(requested?.planningMode==='calendar_runtime'&&requested.date&&requested.confirmCalendar===true&&(existingBasis.planningMode!=='calendar_runtime'||existingBasis.maxHoursPerDay!==Number(requested.maxHoursPerDay)))return fail('MODE_CHANGE_CONFIRM','Измените существующий способ планирования в общих настройках срока маршрута');continue}
+   const t=ix.get(id).task,existingBasis=D().parseBasis(t,d,ix),requested=o.batchByKey?.get(valid.get(id)?.key)?.initial;if(A().scheduleFor(t).kind==='complex'){if(!existingBasis.ok)issues.push({taskId:id,message:'Confirm complex service anchor in deadline register'});continue;}if(existingBasis.ok){if(requested?.planningMode==='calendar_runtime'&&requested.date&&requested.confirmCalendar===true&&(existingBasis.planningMode!=='calendar_runtime'||existingBasis.maxHoursPerDay!==Number(requested.maxHoursPerDay)))return fail('MODE_CHANGE_CONFIRM','Измените существующий способ планирования в общих настройках срока маршрута');continue}
    if(!usable(id)){issues.push({taskId:id,message:'Срок защищён назначением или ручным маршрутом'});continue}
    const prior=D().parseBasis(t,d,ix,{allowUnbound:true}),initialRequest=o.batchByKey?.get(valid.get(id)?.key)?.initial||o.initial||{};
    if(prior.ok&&prior.kind==='runtime_hours'&&!prior.meterKey){if(initialRequest.planningMode==='calendar_runtime'&&str(initialRequest.date))return fail('MODE_CHANGE_CONFIRM','Ранее записанные моточасы требуют явной смены способа планирования в настройках маршрута');if(!str(initialRequest.equipmentId)){issues.push({taskId:id,message:'Подтвердите физический счётчик ранее записанных моточасов'});continue}}
@@ -230,7 +231,7 @@
     const t=ix.get(id)?.task,b=t&&D().dueFor(t,d,ix);
     if(!b?.ok||!b.dueDate){unknown.push({taskId:id,routeId:r.id,message:b?.message||'Нет прогноза наработки'});continue}
     const runtime=b.kind==='runtime_hours',ppr=t?.routePolicy?.access==='ppr'||pprRoutes.has(String(r.id)),anchor=pprPhases.get(String(r.lineId)),p=policy(t,d,ix);
-    const earlyDays=!runtime&&p.earlyReason&&integer(p.earlyDays,1,Math.min(90,b.kind==='days'?b.interval-1:28*b.interval-1))?p.earlyDays:0;
+    const earlyDays=!runtime&&b.kind!=='complex'&&p.earlyReason&&integer(p.earlyDays,1,Math.min(90,b.kind==='days'?b.interval-1:28*b.interval-1))?p.earlyDays:0;
     const existing=pending.get(id),reservedTask=!!existing||A().runningTask(d,id),step=runtime&&b.hoursPerDay>0?Math.max(1,Math.ceil(b.interval/b.hoursPerDay)):0;
     let due=b.dueDate,display=[due,start].sort().at(-1),n=0,phase={cycleAnchor:t.routeDue?.cycleAnchor||b.dueDate,cycleTarget:t.routeDue?.cycleTarget||b.dueDate};
     while((display<=end||(n===0&&earlyDate(t,d,due,ix)<=end&&start<=end))&&n<400){
@@ -247,6 +248,7 @@
      // but leave its first obligation visible only as the actual plan item.
      const assigned=n===1&&existing&&W().assignment(existing),assignedDate=assigned&&W().effectiveDate(existing);
      const assumed=assignedDate&&assignedDate>=W().earliestDate(existing,d)&&W().allowedWindow(existing,assignedDate,d)?[assignedDate,start].sort().at(-1):ppr&&suggested&&!pprConflict?suggested:display;
+     if(b.kind==='complex')break;
      if(runtime){if(!step)break;due=add(assumed,step)}
      else {const next=D().calendarStep(assumed,{...b,dueDate:due},r,phase);due=next.nextDate;phase={...phase,...next}}
      if(!due||due<=assumed)break;display=due;
@@ -277,9 +279,9 @@
    const t=ix.get(id)?.task,b=t&&D().dueFor(t,d,ix);
    if(!b?.ok||!b.dueDate){unknown.push(id);continue}
    const dates=[{date:b.dueDate,projected:false}];
-   if(b.kind!=='runtime_hours'){const later=P().addInterval(b.dueDate,{kind:b.kind,value:b.interval});if(later)dates.push({date:later,projected:true})}
+   if(!['runtime_hours','complex'].includes(b.kind)){const later=P().addInterval(b.dueDate,{kind:b.kind,value:b.interval});if(later)dates.push({date:later,projected:true})}
    for(const x of dates){
-    const earliest=b.kind==='runtime_hours'?x.date:earlyDate(t,d,x.date),start=earliest<D().today()?D().today():earliest;
+    const earliest=['runtime_hours','complex'].includes(b.kind)?x.date:earlyDate(t,d,x.date),start=earliest<D().today()?D().today():earliest;
     const suggested=W().nextPpr(String(route.lineId),start,d),conflict=!suggested||suggested>x.date;
     const k=JSON.stringify([x.date,x.projected,suggested,conflict]);if(!byDate.has(k))byDate.set(k,{...x,suggested,conflict,count:0});byDate.get(k).count++;
    }
@@ -315,10 +317,10 @@
    let initial={...(o.initial||{}),...(row.initial||{})};
    if(initial.mode&&!['next','last'].includes(initial.mode))return fail('INITIAL_DATE','Некорректное основание даты');
    if(str(initial.date)&&(!D().day(initial.date)||initial.mode==='last'&&initial.date>D().today()))return fail('INITIAL_DATE','Некорректная исходная дата');
-   if(g.scheduleKey.startsWith('runtime_hours:')&&initial.planningMode!=='calendar_runtime')initial.date='';
+   if(g.scheduleKey.startsWith('complex:'))initial={};else if(g.scheduleKey.startsWith('runtime_hours:')&&initial.planningMode!=='calendar_runtime')initial.date='';
    const effectiveMode=mode||savedMode,anchor=phases.get(String(g.lineId))||'';
    if(effectiveMode==='ppr'&&!anchor)return fail('PPR_ANCHOR_REQUIRED','Сначала задайте дату отсчёта ППР линии в настройках предприятия');
-   if(effectiveMode==='ppr'&&!initial.date&&initial.mode!=='last'&&(!g.scheduleKey.startsWith('runtime_hours:')||initial.planningMode==='calendar_runtime'))initial={...initial,mode:'next',date:W().nextPprFromAnchor(anchor,D().today())};
+   if(effectiveMode==='ppr'&&!g.scheduleKey.startsWith('complex:')&&!initial.date&&initial.mode!=='last'&&(!g.scheduleKey.startsWith('runtime_hours:')||initial.planningMode==='calendar_runtime'))initial={...initial,mode:'next',date:W().nextPprFromAnchor(anchor,D().today())};
    map.set(key,{key,g,initial,mode:effectiveMode,cycle,anchor,routeId:r?.id});
   }
   return{ok:true,map,options:{...o,groupKeys:[...map.keys()],batchByKey:map}};

@@ -30,7 +30,7 @@ const plans=new WeakMap();let undoRecord=null;
 const deps=()=>({A:global.LubricaRouteAutoGrouping,E:global.LubricaRouteEngine,C:global.LubricaStructureContext,Q:global.LubricaProgramQA,P:global.LubricaPlantCompletion,Safe:global.LubricaCore?.DatabaseSafety,S:global.LubricaCore?.State,B:global.LubricaSafeBulk});
 function history(d){const used=new Set();function visit(x){if(typeof x==='string')used.add(x);else if(Array.isArray(x))x.forEach(visit);else if(x&&typeof x==='object')Object.values(x).forEach(visit)}for(const k of ['routes','routeRevisions','checklistRuns','routePlanItems','routeHistory','routePlans','routeMeters'])visit(d[k]);return used;}
 function scheduleOptions(t){const {A}=deps(),s=t.schedule||{},values=[];
- const cadence=A.complexCadence?.(t);if(cadence)return{error:'INTERVAL_COMPLEX',complex:true,working:text(s.legacyText),limits:cadence.limits.map(x=>x.value+' '+({runtime_hours:'\u0447',days:'\u0434\u043d.',months:'\u043c\u0435\u0441.',cycles:'\u0446\u0438\u043a\u043b\u043e\u0432'}[x.kind]||x.kind)),rule:cadence.rule};
+ const cadence=A.complexCadence?.(t),executable=cadence&&A.executableSpec(t,cadence);if(executable)return{value:executable,complex:true,working:executable.label,limits:cadence.limits.map(x=>x.value+' '+x.kind),rule:cadence.rule};if(cadence)return{error:'INTERVAL_COMPLEX',complex:true,working:text(s.legacyText),limits:cadence.limits.map(x=>x.value+' '+({runtime_hours:'\u0447',days:'\u0434\u043d.',months:'\u043c\u0435\u0441.',cycles:'\u0446\u0438\u043a\u043b\u043e\u0432'}[x.kind]||x.kind)),rule:cadence.rule};
  for(const [kind,ks,label] of [['runtime_hours',['calculatedHours','approvedHours'],' \u0447'],['days',['calculatedDays','approvedDays'],' \u0434\u043d.'],['months',['calculatedCalendarMonths','approvedCalendarMonths'],' \u043c\u0435\u0441.']])for(const k of ks)if(number(s[k]))values.push(A.parseText(number(s[k])+label));
  const good=values.filter(Boolean),keys=new Set(good.map(x=>x.key)),complex=['whichever_first','cycles','condition','continuous'].includes(norm(s.rule))||s.conditionBased===true||number(s.calculatedMachineCycles)||number(s.approvedMachineCycles)||number(s.calculatedCalendarMonthsMin)||number(s.calculatedCalendarMonthsMax)||number(s.firstChangeHours)||new Set(good.map(x=>x.kind)).size>1||values.length!==good.length;
  const work=A.scheduleFor(t),hasWork=!!text(s.legacyText||s.interval||t.interval||t.legacy?.interval)||number(s.runtimeHours)||number(s.calendarValue);
@@ -38,7 +38,7 @@ function scheduleOptions(t){const {A}=deps(),s=t.schedule||{},values=[];
  if(keys.size>1||hasWork&&!work.ok||work.ok&&keys.size&&!keys.has(work.key))return{error:'INTERVAL_CONFLICT',working:text(s.legacyText),limits:good.map(x=>x.label)};
  const value=work.ok?work:good[0];return value?{value,working:work.ok?work.label:'',limits:good.map(x=>x.label)}:{error:'INTERVAL',working:text(s.legacyText),limits:[]};
 }
-function proposedSchedule(t,spec){const s={...(t.schedule||{})};if(!spec)return s;const h=spec.kind==='runtime_hours';s.legacyText=spec.label;s.strategy=h?'\u041f\u043e \u043d\u0430\u0440\u0430\u0431\u043e\u0442\u043a\u0435':'\u041f\u043e \u043a\u0430\u043b\u0435\u043d\u0434\u0430\u0440\u044e';s.runtimeHours=h?spec.value:null;s.runtimeUnit=h?'hours':null;s.calendarValue=h?null:spec.value;s.calendarUnit=h?null:spec.kind;
+function proposedSchedule(t,spec){const s={...(t.schedule||{})};if(!spec||spec.kind==='complex')return s;const h=spec.kind==='runtime_hours';s.legacyText=spec.label;s.strategy=h?'\u041f\u043e \u043d\u0430\u0440\u0430\u0431\u043e\u0442\u043a\u0435':'\u041f\u043e \u043a\u0430\u043b\u0435\u043d\u0434\u0430\u0440\u044e';s.runtimeHours=h?spec.value:null;s.runtimeUnit=h?'hours':null;s.calendarValue=h?null:spec.value;s.calendarUnit=h?null:spec.kind;
  const field=h?'approvedHours':spec.kind==='days'?'approvedDays':'approvedCalendarMonths';s[field]=spec.value;return s;}
 const materialKind=m=>{const k=norm(m?.kind);return /grease|\u0441\u043c\u0430\u0437\u043a/.test(k)?'grease':/oil|\u043c\u0430\u0441\u043b/.test(k)?'oil':'';};
 function inspect(d,scope={}){
@@ -67,7 +67,7 @@ function inspect(d,scope={}){
    if(!mat||mat.status!=='active'||mat.approved!==true||(['oil_change','oil_topup'].includes(t.activityType)&&materialKind(mat)!=='oil')||(['regrease','grease_full_replacement'].includes(t.activityType)&&materialKind(mat)!=='grease'))add('MATERIAL');
    if(t.toolId&&(!tool||tool.status!=='active'||tool.materialId&&tool.materialId!==mid)||text(qs.unit)==='\u043a\u0430\u0447\u043a\u043e\u0432'&&(!tool||!number(tool.calibrationValue??tool.gramsPerStroke)))add('TOOL');
   }
-  if(ss.error)add(ss.error);if(!text(s.source))add('INTERVAL_SOURCE');
+  if(ss.error)add(ss.error);if(ss.value?.kind==='complex'&&!global.LubricaComplexCadence?.executionBasis?.(t,c,work)?.ok)add('INTERVAL_COMPLEX');if(!text(s.source))add('INTERVAL_SOURCE');
   const related=[...(issues.get('task:'+id)||[]),...(issues.get('point:'+text(p?.id))||[]),...(issues.get('component:'+text(p?.componentBinding?.sourceComponentId))||[])];
   for(const i of related)if(['blocker','error','warn'].includes(i.severity)&&!ignored.has(i.code))add(i.code,i.message);
   const status=disabled?'disabled':out?'outside':active?'approved':errors.length?'blocked':'prepared';

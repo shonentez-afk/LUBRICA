@@ -23,15 +23,15 @@ function readObservation(b,k,d,c,asOf){const {D}=deps(),entry=b[k];if(!entry||!t
  return{ok:true,base,reading,date,counterId:counter,meterKey:entry.meterKey||'',maxPerDay:rate||null};}
 // A later completed operation invalidates the previously confirmed anchor. Do
 // not infer a new first/regular phase or copy a counter value from execution.
-function latestFact(t,d,asOf){const {D}=deps(),id=text(t.id),facts=[];
- for(const r of arr(d.checklistRuns)){if(!['completed','partial'].includes(r.status))continue;const result=r.executionFact?.tasks?.[id]||r.taskResults?.[id];if(!result?.done||['skipped','not_applicable'].includes(result.resultStatus))continue;
+function latestFact(t,d,asOf,excludeRunId=""){const {D}=deps(),id=text(t.id),facts=[];
+ for(const r of arr(d.checklistRuns)){if(text(r.id)===excludeRunId||!['completed','partial'].includes(r.status))continue;const result=r.executionFact?.tasks?.[id]||r.taskResults?.[id];if(!result?.done||['skipped','not_applicable'].includes(result.resultStatus))continue;
   const date=D.day(r.serviceDate||r.date||String(r.completedAt||'').slice(0,10));if(!date||date>asOf)continue;
   facts.push({id:text(r.id),date,stamp:text(r.executionFact?.actualEndAt||r.closedAt||r.completedAt||r.updatedAt)});
  }
  return facts.sort((a,b)=>b.date.localeCompare(a.date)||b.stamp.localeCompare(a.stamp)||b.id.localeCompare(a.id))[0]||null;
 }
-function evaluate(t,c,d,s,b=t?.r9ComplexBasis,asOf=deps().D.today()){
- const {D,P}=deps(),fact=latestFact(t,d,asOf),base={lastKnownFact:fact,status:'requires_basis',calendarDeadline:'',deadline:'',knownLimitDate:'',safePlanningDate:'',actualDueDate:'',counters:[],calendarLimits:[],missing:[],routesExecutable:false};
+function evaluate(t,c,d,s,b=t?.r9ComplexBasis,asOf=deps().D.today(),excludeRunId=""){
+ const {D,P}=deps(),fact=latestFact(t,d,asOf,excludeRunId),base={lastKnownFact:fact,status:'requires_basis',calendarDeadline:'',deadline:'',knownLimitDate:'',safePlanningDate:'',actualDueDate:'',counters:[],calendarLimits:[],missing:[],routesExecutable:false};
  if(!s.valid)return{...base,status:'blocked',missing:s.errors};
  if(s.kind==='nonperiodic')return{...base,status:'nonperiodic'};
  if(!b)return base;
@@ -57,7 +57,48 @@ function evaluate(t,c,d,s,b=t?.r9ComplexBasis,asOf=deps().D.today()){
  // counter has not reached its limit earlier. Forecast never counts as fact.
  const deadline=actualDueDate|| (fullyBounded?safePlanningDate:'');
  const status=actualDueDate?'due':missing.length?'stale':oldReading||missingProjection?'waiting_meter':'watch';
- return{...base,status,calendarDeadline,knownLimitDate,safePlanningDate,deadline,actualDueDate,counters,calendarLimits,missing,fullyBounded,forecastOnly:!!deadline&&!actualDueDate&&counters.length>0,phase:b.phase,anchorDate:b.anchorDate,sourceReference:b.sourceReference,oldReading};
+ return{...base,status,calendarDeadline,knownLimitDate,safePlanningDate,deadline,actualDueDate,counters,calendarLimits,missing,fullyBounded,forecastOnly:!!deadline&&!actualDueDate&&counters.length>0,phase:b.phase,anchorDate:b.anchorDate,sourceReference:b.sourceReference,oldReading,routesExecutable:!!deps().A.executableSpec?.(t,s)&&!missing.length};
+}
+// Execution is intentionally based only on an attained counter threshold or
+// a calendar limit. A maximum-rate bound remains information, not a fact.
+function occurrenceKey(b,ev){return JSON.stringify([b.identity,b.ruleKey,b.anchorDate,b.phase,b.selectedMonths??null,b.lastFactId||'',b.sourceReference,ev.calendarLimits.map(x=>[x.kind,x.value,x.date]),ev.counters.map(x=>[x.kind,x.threshold,x.counterId,x.meterKey,x.base])]);}
+function executionBasis(t,c,d,{asOf=deps().D.today(),excludeRunId=''}={}){
+ const {A,D}=deps(),s=A.complexCadence(t),b=t?.r9ComplexBasis;
+ if(!s||!A.executableSpec(t,s)||!structural(c)||blocked(t.approvalStatus)||global.LubricaPointAcceleration?.outOfScope?.(d,c.eq)||t.routeIdentityConflict||t.obsoleteByBearingPolicy||t.obsoleteByMotorPolicy)return fail('COMPLEX_BASIS_REQUIRED','\u0423\u0442\u043e\u0447\u043d\u0438\u0442\u0435 \u0441\u043b\u043e\u0436\u043d\u044b\u0439 \u0440\u0435\u0433\u043b\u0430\u043c\u0435\u043d\u0442 \u0438 \u043e\u0442\u0441\u0447\u0451\u0442');
+ const ev=evaluate(t,c,d,s,b,asOf,excludeRunId);
+ if(ev.missing.length||['stale','blocked','requires_basis','nonperiodic'].includes(ev.status))return fail('COMPLEX_BASIS_REQUIRED',ev.missing.join('; ')||ev.status);
+ const key=D.signature(t,d),occurrence=occurrenceKey(b,ev);
+ if(!key)return fail('COMPLEX_BASIS_REQUIRED','Complex route identity missing');
+ // Only one next obligation; without actual counter attainment, the calendar
+ // cap may still trigger a job when it arrives. No repeated forecast jobs.
+ return{ok:true,key,kind:'complex',interval:1,complexOccurrence:occurrence,complexCounters:ev.counters.map(x=>({kind:x.kind,counterId:x.counterId,meterKey:x.meterKey,threshold:x.threshold,base:x.base,reading:x.reading,date:x.date})),complexCalendarLimits:ev.calendarLimits,phase:ev.phase,calendarDeadline:ev.calendarDeadline,actualDueDate:ev.actualDueDate,dueDate:ev.actualDueDate||(!ev.counters.length?ev.calendarDeadline:''),basis:'complex_confirmed',status:ev.status};
+}
+function startEntry(t,c,d,e,date,{checkDate=true}={}){
+ const b=executionBasis(t,c,d);if(!b.ok||e.key!==b.key||e.complexOccurrence!==b.complexOccurrence)return fail('TASK_BASIS_CHANGED','Complex service anchor changed');
+ if(checkDate&&(date!==deps().D.today()||!b.actualDueDate||b.actualDueDate>date||b.complexCounters.some(x=>x.date!==date)))return fail('COMPLEX_NOT_DUE','\u041f\u043e\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u0435 \u043d\u0430\u0441\u0442\u0443\u043f\u043b\u0435\u043d\u0438\u0435 \u0441\u0440\u043e\u043a\u0430 \u0438 \u043f\u043e\u043a\u0430\u0437\u0430\u043d\u0438\u044f \u0432\u0441\u0435\u0445 \u0441\u0447\u0451\u0442\u0447\u0438\u043a\u043e\u0432 \u043d\u0430 \u0434\u0430\u0442\u0443 \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u0438\u044f');
+ if(!b.dueDate)return fail('COMPLEX_NOT_DUE','Complex threshold not attained');
+ return{ok:true,entry:{...e,complexCounters:b.complexCounters,complexCalendarLimits:b.complexCalendarLimits,complexActualDueDate:b.actualDueDate,complexPhase:b.phase}};
+}
+function factBasis(t,c,d,run,e,result){
+ const {D}=deps(),b=executionBasis(t,c,d,{excludeRunId:text(run.id)}),old=t?.r9ComplexBasis;
+ if(!b.ok||e.key!==b.key||e.complexOccurrence!==b.complexOccurrence||!D.day(run.date)||!e.complexActualDueDate||e.complexActualDueDate>run.date)return fail('COMPLEX_FACT_STALE','Complex service anchor or trigger changed');
+ const next={...clone(old),phase:'regular',anchorDate:run.date,lastFactId:text(run.id),confirmedAt:run.closedAt||run.completedAt||new Date().toISOString(),sourceReference:'\u0424\u0430\u043a\u0442 '+text(run.id)+' / '+run.date};
+ for(const frozen of arr(e.complexCounters)){
+  const live=b.complexCounters.find(x=>x.kind===frozen.kind&&x.counterId===frozen.counterId&&x.threshold===frozen.threshold&&x.meterKey===frozen.meterKey),v=number(frozen.kind==='runtime_hours'?result.runtimeMeterHours:result.complexCycles);
+  if(!live||v==null||v<frozen.reading||frozen.kind==='cycles'&&!Number.isSafeInteger(v)||live.date<=run.date&&v<live.reading||live.date>run.date&&v>live.reading)return fail('COMPLEX_FACT_COUNTER','\u0423\u043a\u0430\u0436\u0438\u0442\u0435 \u0444\u0430\u043a\u0442\u0438\u0447\u0435\u0441\u043a\u043e\u0435 \u043f\u043e\u043a\u0430\u0437\u0430\u043d\u0438\u0435 '+units[frozen.kind]);
+  next[frozen.kind]={...next[frozen.kind],anchorReading:v,reading:v,date:run.date,sourceReference:next.sourceReference};
+ }
+ if(new Set(arr(e.complexCounters).map(x=>x.kind)).size!==b.complexCounters.length||arr(e.complexCounters).length!==b.complexCounters.length)return fail('COMPLEX_FACT_STALE','Missing frozen counters');
+ return{ok:true,basis:next};
+}
+// Reserved but not started: update only observations for the same frozen
+// obligation. A different phase/source/anchor/counter requires releasing it.
+function mayRefreshReserved(d,t,b){
+ const {A,E}=deps();if(A.runningTask(d,t.id)||!A.executableSpec(t)||!b?.executionConfirmed)return false;
+ const c=E.taskContext(d,t),before=executionBasis(t,c,d),copyTask={...t,r9ComplexBasis:b},after=executionBasis(copyTask,c,d);
+ if(!before.ok||!after.ok||before.complexOccurrence!==after.complexOccurrence)return false;
+ const jobs=arr(d.routePlanItems).filter(x=>A.openPlan(x)&&arr(x.taskIds).map(String).includes(text(t.id)));
+ return jobs.length===1&&jobs[0].status==='planned'&&!jobs[0].runId&&arr(jobs[0].dueEntries).some(x=>text(x.taskId)===text(t.id)&&x.kind==='complex'&&x.complexOccurrence===before.complexOccurrence);
 }
 function inspect(d,scope={}){
  const {A,D,E,W}=deps();if(!d||!A||!D||!E||!W)return fail('MODULE_MISSING','Complex cadence dependencies missing');
@@ -67,7 +108,7 @@ function inspect(d,scope={}){
   if(disabled)due={...due,status:'disabled'};else if(outside)due={...due,status:'outside'};else if(!structural(c))due={...due,status:'blocked',missing:[...due.missing,'PHYSICAL_SCOPE_MISSING']};
   const pprRequired=t.routePolicy?.access==='ppr'||rs.some(r=>W.requiresPpr(r.id,d)),nextPpr=pprRequired?W.nextPpr(text(c?.lineId),asOf,d):'',cap=due.deadline||due.knownLimitDate;
   const ppr=pprRequired?{required:true,nextDate:nextPpr,conflict:!nextPpr||!!cap&&nextPpr>cap,requiresWindowReview:true}:null;
-  rows.push({taskId:text(t.id),pointId:text(t.lubricationPointId),equipmentId:text(c?.eq?.id),equipmentName:text(c?.eq?.name),pointName:text(c?.lp?.name),operation:text(t.operation),lineId:text(c?.lineId),areaId:text(c?.areaId),lineName:text(c?.line?.name),areaName:text(c?.area?.name),approvalStatus:text(t.approvalStatus),approved:approved(t),spec,description:description(spec),routeIds:rs.map(r=>r.id),reserved,canConfirm:!disabled&&!outside&&structural(c)&&spec.valid&&spec.kind!=='nonperiodic'&&!reserved&&!t.routeIdentityConflict&&!t.obsoleteByBearingPolicy&&!t.obsoleteByMotorPolicy,basis:t.r9ComplexBasis?clone(t.r9ComplexBasis):null,ppr,...due});
+  rows.push({taskId:text(t.id),pointId:text(t.lubricationPointId),equipmentId:text(c?.eq?.id),equipmentName:text(c?.eq?.name),pointName:text(c?.lp?.name),operation:text(t.operation),lineId:text(c?.lineId),areaId:text(c?.areaId),lineName:text(c?.line?.name),areaName:text(c?.area?.name),approvalStatus:text(t.approvalStatus),approved:approved(t),spec,description:description(spec),routeIds:rs.map(r=>r.id),reserved,canConfirm:!disabled&&!outside&&structural(c)&&spec.valid&&spec.kind!=='nonperiodic'&&(!reserved||spec.valid&&!!A.executableSpec(t)&&!A.runningTask(d,t.id)&&arr(d.routePlanItems).some(x=>x.status==='planned'&&!x.runId&&arr(x.dueEntries).some(y=>text(y.taskId)===text(t.id)&&y.kind==='complex')))&&!t.routeIdentityConflict&&!t.obsoleteByBearingPolicy&&!t.obsoleteByMotorPolicy,basis:t.r9ComplexBasis?clone(t.r9ComplexBasis):null,ppr,...due});
  }
  rows.sort((a,b)=>Number(b.approved)-Number(a.approved)||Number(b.status==='due')-Number(a.status==='due')||a.equipmentName.localeCompare(b.equipmentName,'ru')||a.taskId.localeCompare(b.taskId));
  const summary={total:rows.length,approved:rows.filter(r=>r.approved).length,byKind:{},byStatus:{},calendarCaps:rows.filter(r=>r.calendarDeadline).length,actualDue:rows.filter(r=>r.status==='due').length,pprConflicts:rows.filter(r=>r.ppr?.conflict).length};for(const r of rows){summary.byKind[r.spec.kind]=(summary.byKind[r.spec.kind]||0)+1;summary.byStatus[r.status]=(summary.byStatus[r.status]||0)+1;}
@@ -79,7 +120,7 @@ function makeBasis(t,c,d,s,input,asOf){const {D}=deps();if(input.confirmed!==tru
  if(s.range&&(!Number.isSafeInteger(months)||months<s.range.min||months>s.range.max))return fail('RANGE_SELECTION','\u0412\u044b\u0431\u0435\u0440\u0438\u0442\u0435 \u0438\u043d\u0442\u0435\u0440\u0432\u0430\u043b \u0432 \u043f\u0440\u0435\u0434\u0435\u043b\u0430\u0445 OEM');
  const fixed=deps().A.simpleScheduleFor(t);if(s.range&&approved(t)&&fixed.ok&&(fixed.kind!==s.range.kind||fixed.value!==months))return fail('APPROVED_RANGE_CONFLICT','\u0412\u044b\u0431\u043e\u0440 \u0440\u0430\u0441\u0445\u043e\u0434\u0438\u0442\u0441\u044f \u0441 \u0443\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043d\u043d\u044b\u043c \u0438\u043d\u0442\u0435\u0440\u0432\u0430\u043b\u043e\u043c');
  const fact=latestFact(t,d,asOf);if(fact&&(date<fact.date||phase==='first'&&date<=fact.date))return fail('SERVICE_FACT_RECHECK','Дата отсчёта противоречит последнему фактическому выполнению');
- const b={version:1,identity:identity(t,c,s),confirmed:true,phase,anchorDate:date,sourceReference:text(input.sourceReference),...(fact?{lastFactId:fact.id}:{}),...(s.range?{selectedMonths:months}:{})};
+ const b={version:1,identity:identity(t,c,s),confirmed:true,...(input.executionConfirmed===true?{executionConfirmed:true,ruleKey:s.key}:{}),phase,anchorDate:date,sourceReference:text(input.sourceReference),...(fact?{lastFactId:fact.id}:{}),...(s.range?{selectedMonths:months}:{})};
  for(const x of s.limits.filter(x=>['runtime_hours','cycles'].includes(x.kind))){const k=x.kind,raw=input[k]||{},meterKey=k==='runtime_hours'?text(raw.meterKey):'',m=meterKey?D.meterRecord(d,meterKey):null;let counter=text(raw.counterId);if(meterKey){try{counter=JSON.parse(meterKey)[1]}catch{counter='';}}
   const entry={counterId:counter,anchorReading:number(raw.anchorReading),reading:number(m?m.readingHours:raw.reading),date:D.day(m?m.readingDate:raw.date),sourceReference:text(raw.sourceReference||input.sourceReference),...(meterKey?{meterKey}:{})};
   if(text(raw.maxPerDay))Object.assign(entry,{maxPerDay:number(raw.maxPerDay),maxConfirmed:raw.maxConfirmed===true,maxSourceReference:text(raw.maxSourceReference)});
@@ -95,16 +136,16 @@ function guard(before,after,expected,id){const {Safe}=deps(),issues=[];for(const
  }
  const meta=x=>{const m={...(x||{})};delete m.updatedAt;return m;};if(!eq(meta(before.meta),meta(after.meta)))issues.push('Protected meta');const a=byId(before.tasks),b=byId(after.tasks),want=byId(expected.tasks);if(a.size!==b.size)issues.push('Task count changed');for(const [key,t] of a){if(!eq(b.get(key),key===id?want.get(key):t))issues.push('Unexpected task change '+key);if(key===id){const old={...t},next={...b.get(key)};delete old.r9ComplexBasis;delete next.r9ComplexBasis;if(!eq(old,next))issues.push('Protected task fields '+key);}}
  const safety=Safe.inspect(after),warnings=new Set(Safe.inspect(before).warnings||[]);if(!safety.ok)issues.push(...safety.issues);for(const w of safety.warnings||[])if(!warnings.has(w))issues.push(w);return{ok:!issues.length,issues};}
-function preview(d,id,input={}){try{const {A,D,E,Safe}=deps(),check=Safe.inspect(d);if(!check.ok)return fail('DATABASE_INVALID',check.issues.join('; '));const t=arr(d.tasks).find(t=>text(t.id)===text(id)),c=E.contextIndex(d).get(text(id)),s=t&&A.complexCadence(t);if(!t||!s||!s.valid||s.kind==='nonperiodic'||!structural(c)||blocked(t.approvalStatus)||global.LubricaPointAcceleration?.outOfScope?.(d,c.eq)||A.taskReserved(d,id)||t.routeIdentityConflict||t.obsoleteByBearingPolicy||t.obsoleteByMotorPolicy)return fail('BASIS_BLOCKED','\u0421\u043d\u0430\u0447\u0430\u043b\u0430 \u0443\u0442\u043e\u0447\u043d\u0438\u0442\u0435 \u0440\u0435\u0433\u043b\u0430\u043c\u0435\u043d\u0442 \u0438\u043b\u0438 \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u0435 \u043e\u0442\u043a\u0440\u044b\u0442\u044b\u0435 \u0437\u0430\u0434\u0430\u043d\u0438\u044f');
- const b=makeBasis(t,c,d,s,input,D.today());if(!b.ok)return b;const evaluation=evaluate(t,c,d,s,b.basis,D.today());if(['stale','blocked','requires_basis'].includes(evaluation.status))return fail('BASIS_INVALID',evaluation.missing.join('; '));const old=t.r9ComplexBasis,comparable=x=>{const y={...x};delete y.confirmedAt;return y;},same=old&&eq(comparable(old),b.basis);const work=clone(d);if(!same)work.tasks.find(x=>text(x.id)===text(id)).r9ComplexBasis={...b.basis,confirmedAt:new Date().toISOString()};
+function preview(d,id,input={}){try{const {A,D,E,Safe}=deps(),check=Safe.inspect(d);if(!check.ok)return fail('DATABASE_INVALID',check.issues.join('; '));const t=arr(d.tasks).find(t=>text(t.id)===text(id)),c=E.contextIndex(d).get(text(id)),s=t&&A.complexCadence(t);if(!t||!s||!s.valid||s.kind==='nonperiodic'||!structural(c)||blocked(t.approvalStatus)||global.LubricaPointAcceleration?.outOfScope?.(d,c.eq)||A.runningTask(d,id)||t.routeIdentityConflict||t.obsoleteByBearingPolicy||t.obsoleteByMotorPolicy)return fail('BASIS_BLOCKED','\u0421\u043d\u0430\u0447\u0430\u043b\u0430 \u0443\u0442\u043e\u0447\u043d\u0438\u0442\u0435 \u0440\u0435\u0433\u043b\u0430\u043c\u0435\u043d\u0442 \u0438\u043b\u0438 \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u0435 \u043e\u0442\u043a\u0440\u044b\u0442\u044b\u0435 \u0437\u0430\u0434\u0430\u043d\u0438\u044f');
+ const b=makeBasis(t,c,d,s,input,D.today());if(!b.ok)return b;if(A.taskReserved(d,id)&&!mayRefreshReserved(d,t,b.basis))return fail('BASIS_RESERVED','Release the pending job before changing its anchor or counters');const evaluation=evaluate(t,c,d,s,b.basis,D.today());if(['stale','blocked','requires_basis'].includes(evaluation.status))return fail('BASIS_INVALID',evaluation.missing.join('; '));const old=t.r9ComplexBasis,comparable=x=>{const y={...x};delete y.confirmedAt;return y;},same=old&&eq(comparable(old),b.basis);const work=clone(d);if(!same)work.tasks.find(x=>text(x.id)===text(id)).r9ComplexBasis={...b.basis,confirmedAt:new Date().toISOString()};
  const gate=guard(d,work,work,text(id));if(!gate.ok)return fail('DATABASE_GUARD',gate.issues.join('; '));const normalized=global.LubricaCore.Database.normalize(clone(work));global.LubricaComponentBinding?.reconcileDatabase?.(normalized);const norm=guard(d,normalized,work,text(id));if(!norm.ok)return fail('NORMALIZATION_GUARD',norm.issues.join('; '));
- const report={ok:true,taskId:text(id),changed:!same,description:description(s),basis:b.basis,evaluation,changesRoutes:false,changesApproval:false,createsPlanItems:false};plans.set(report,{snapshot:JSON.stringify(d),working:work,id:text(id)});return report;
+ const report={ok:true,taskId:text(id),changed:!same,description:description(s),basis:b.basis,evaluation,executionEnabled:b.basis.executionConfirmed===true,changesRoutes:false,changesApproval:false,createsPlanItems:false};plans.set(report,{snapshot:JSON.stringify(d),working:work,id:text(id)});return report;
  }catch(e){return fail('BASIS_ERROR',text(e.message||e));}}
 function apply(d,report){const p=plans.get(report);if(!p||JSON.stringify(d)!==p.snapshot)throw Error('Stale complex deadline preview');const out=clone(p.working),gate=guard(d,out,p.working,p.id);if(!gate.ok)throw Error(gate.issues.join('; '));return{database:out,changed:report.changed};}
 function commit(report){const {S}=deps(),p=plans.get(report),d=S.getDatabase();apply(d,report);if(!report.changed)return{changed:false};S.applyCheckedDatabase(p.working,p.snapshot,(a,b)=>guard(a,b,p.working,p.id));undoRecord={before:p.snapshot,after:JSON.stringify(S.getDatabase()),id:p.id};plans.delete(report);return{changed:true};}
 function canUndo(){return !!undoRecord&&JSON.stringify(deps().S.getDatabase())===undoRecord.after;}
 function undo(){if(!canUndo())throw Error('Stale complex deadline undo');const p=undoRecord,original=JSON.parse(p.before);deps().S.applyCheckedDatabase(original,p.after,(a,b)=>guard(a,b,original,p.id));undoRecord=null;return true;}
 function calendar(d,{startDate,endDate}={}){const {D}=deps(),report=inspect(d);if(!report.ok)return report;const start=D.day(startDate),end=D.day(endDate);if(!start||!end||start>end)return fail('RANGE_INVALID','Invalid calendar range');const rows=report.rows.filter(r=>r.approved&&!['disabled','outside'].includes(r.status));return {ok:true,summary:report.summary,obligations:rows.filter(r=>r.actualDueDate&&r.actualDueDate<=end||r.deadline&&r.deadline<=end||r.knownLimitDate&&r.knownLimitDate<=end).map(r=>({taskId:r.taskId,pointName:r.pointName,equipmentName:r.equipmentName,lineName:r.lineName,description:r.description,actualDueDate:r.actualDueDate,calendarDeadline:r.calendarDeadline,safePlanningDate:r.safePlanningDate,deadline:r.deadline,forecastOnly:r.forecastOnly,ppr:r.ppr,status:r.status,countsAsWork:false})),unresolved:rows.filter(r=>['requires_basis','stale','blocked','waiting_meter'].includes(r.status)).map(r=>({taskId:r.taskId,equipmentName:r.equipmentName,pointName:r.pointName,description:r.description,status:r.status,missing:r.missing})),createsPlanItems:false};}
-global.LubricaComplexCadence=Object.freeze({inspect,preview,apply,commit,canUndo,undo,calendar,description,states,units});
+global.LubricaComplexCadence=Object.freeze({inspect,preview,apply,commit,canUndo,undo,calendar,description,states,units,executionBasis,startEntry,factBasis});
 global.LubricaSystem?.registerModule?.('R9 complex cadence','ok','Technical deadline register; no fictitious work items');
 })(window);
