@@ -205,6 +205,7 @@ function audit(database=db()){
    }
  }
  const approvedTasks=Array.from(tasks.values()).filter(approved);
+   for(const t of approvedTasks){const complex=global.LubricaRouteAutoGrouping?.complexCadence?.(t);if(complex)check('routes',false,issue('COMPLEX_CADENCE_REVIEW','routes','warn','task',t.id,'\u0421\u043b\u043e\u0436\u043d\u044b\u0439 \u0440\u0435\u0433\u043b\u0430\u043c\u0435\u043d\u0442',t.id+': '+global.LubricaRouteAutoGrouping.scheduleFor(t).message,'\u041e\u0442\u043a\u0440\u044b\u0442\u044c \u043c\u0435\u0440\u043e\u043f\u0440\u0438\u044f\u0442\u0438\u0435'));}
  if(activeRoutes.length===0){
    if(approvedTasks.length)check('routes',false,issue('ROUTES_NOT_CREATED','routes','warn','route','routes','Текущие маршруты ещё не созданы',`Есть ${approvedTasks.length} утверждённых мероприятий, но нет ни одного текущего маршрута. После формирования маршрутов контроль проверит покрытие каждого мероприятия.`,'Открыть маршруты'));
  }else{

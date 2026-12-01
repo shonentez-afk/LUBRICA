@@ -84,7 +84,8 @@
   for(const r of working){if(!D().typed(r)||!groupScope(r,o))continue;const k=key(r);if(!groups.has(k))groups.set(k,{key:k,lineId:r.lineId,areaId:r.areaId,name:r.name||r.code||r.id,groupingMode:r.groupingMode,serviceKey:r.serviceKey,serviceLabel:r.serviceLabel,scheduleKey:r.scheduleKey,interval:r.interval,ids:[]})}
   const blocked=new Map();
   for(const [k,rs] of routeByKey){
-   if(rs.length>1)blocked.set(k,'Несколько маршрутов одной группы');
+   if(rs.some(r=>arr(r.taskIds).some(id=>A().complexCadence?.(ix.get(String(id))?.task))))blocked.set(k,'\u0421\u043b\u043e\u0436\u043d\u044b\u0439 \u0442\u0435\u0445\u043d\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u0440\u0435\u0433\u043b\u0430\u043c\u0435\u043d\u0442: \u0441\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c \u0441\u043e\u0441\u0442\u0430\u0432, \u0443\u0442\u043e\u0447\u043d\u0438\u0442\u044c \u0441\u0440\u043e\u043a\u0438');
+   else if(rs.length>1)blocked.set(k,'Несколько маршрутов одной группы');
    else if(!editable(rs[0]))blocked.set(k,'Ручной маршрут, другой охват или незавершённое задание');
    else if(uniq(rs[0].taskIds).length!==arr(rs[0].taskIds).length||uniq(rs[0].taskIds).some(id=>(owners.get(id)||[]).length>1||excluded.has(id)||own.reserved.has(id)))blocked.set(k,'Дубли или противоречивые ручные исключения');
   }
@@ -117,7 +118,7 @@
    const contentSig=JSON.stringify(next.map(id=>{const c=ix.get(id),t=c?.task;return [id,t?.materialId,t?.materialName,t?.materialMode,t?.quantity,t?.toolId,c?.lp?.targetMaterialId,rawPolicy(t),taskMinutes(t,d,r||g,ix),config(d).transitionMinutes]}));
    const different=JSON.stringify(old)!==JSON.stringify(next),metadataChanged=!!r&&r.automationContent!==contentSig;
    let action='none',why='';
-   if(reason){if(adds.length||removed.length||rs.length>1||metadataChanged||o.applyOrder===true&&different){action='blocked';why=reason}}
+   if(reason){if(adds.length||removed.length||rs.length>1||metadataChanged||o.applyOrder===true&&different||rs.some(x=>arr(x.taskIds).some(id=>A().complexCadence?.(ix.get(String(id))?.task)))){action='blocked';why=reason}}
    else if(!next.length&&r){action='archive';why='В группе не осталось готовых мероприятий; история сохранится'}
    else if(!r&&next.length)action='create';
    else if(r&&next.length&&(different||metadataChanged||r.status!==nextStatus)){action='update';if(nextStatus==='draft'&&r.status==='active')why='Новые/изменённые мероприятия требуют исходных сроков; маршрут станет черновиком';else if(metadataChanged&&!different)why='Сверены материал, нормы, условия и трудоёмкость; будет зафиксирована новая ревизия'}

@@ -145,6 +145,7 @@ echo '[R9 SECOND PASS OEM, ANALOGS, ROUTE BRIDGE]'; run_test node test/test_r9_p
 echo '[R9 THIRD PASS CLASSIFICATION, FAN, MOTOR, PROFILES]'; run_test node test/test_r9_pass3.js
 echo '[R9 FOURTH PASS SPECIAL SYSTEMS AND GROUP CONFIRMATION]'; run_test node test/test_r9_pass4.js
 echo '[R9 FIFTH PASS ENGINEERING ACCEPTANCE AND PP53736 LINK SAFETY]'; run_test node test/test_r9_pass5.js
+echo '[R9 SIXTH PASS COMPLEX CADENCE SAFETY AND DEADLINE REGISTER]'; run_test node test/test_r9_pass6.js
 if [ "$failures" -ne 0 ]; then
   printf 'REGRESSION FAILED: %s test commands failed\n' "$failures" >&2
   exit 1

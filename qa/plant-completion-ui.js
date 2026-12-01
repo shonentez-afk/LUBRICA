@@ -36,6 +36,7 @@ function install(root,getDb){
   const scope=()=>panel.querySelector('[data-r9-line]')?.value||'';
   global.LubricaPlantRouteBridgeUI?.install?.(panel,getDb,scope,analyze);
   global.LubricaPlantAcceptanceUI?.install?.(panel,getDb,scope,analyze);
+  global.LubricaComplexCadenceUI?.install?.(panel,getDb,scope,analyze);
   global.LubricaPlantBatchUI?.install?.(panel,getDb,report,scope,analyze);
  }
  button.onclick=()=>{const opening=panel.style.display==='none';panel.style.display=opening?'':'none';if(opening)analyze()};

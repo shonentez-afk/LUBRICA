@@ -55,8 +55,12 @@
   return{ok:true};
  }
  function sourceMatches(key,equipmentId){if(!key||!equipmentId)return false;try{const a=JSON.parse(key);return Array.isArray(a)&&a.length===2&&a[0]===String(equipmentId)&&typeof a[1]==='string'&&!!a[1].trim()&&meterKey(a[0],a[1])===key}catch{return false}}
- function parseBasis(t,d,index,{allowUnbound=false}={}){
-  const s=spec(t),key=signature(t,d,index),b=t.routeDue||{};
+ function parseBasis(t,d,index,{allowUnbound=false,legacyComplexFact=false}={}){
+  let s=spec(t),key=signature(t,d,index);const b=t.routeDue||{};
+  if(legacyComplexFact&&s?.code==='INTERVAL_COMPLEX'){
+   const c=context(t,d,index),A=global.LubricaRouteAutoGrouping,service=A.serviceFor(t,c?.lp),old=A.simpleScheduleFor(t);
+   if(service.ok&&old.ok&&c?.lp?.id){s=old;key=JSON.stringify([String(c.lp.id),service.key,old.key]);}
+  }
   if(!s?.ok||!key||b.key!==key)return fail('TASK_DUE_MISSING','Укажите основание следующего срока для актуального мероприятия');
   if(s.kind==='runtime_hours'&&b.planningMode==='calendar_runtime'){
    const date=day(b.nextDate),rate=num(b.maxHoursPerDay),days=num(b.cycleDays);
@@ -315,7 +319,7 @@
   for(const e of run.dueEntries){
    const id=String(e.taskId),r=run.taskResults?.[id];
    if(!r?.done||r.resultStatus!=='completed')continue;
-   const t=ix.get(id)?.task,b=t&&parseBasis(t,d,ix,{allowUnbound:run.status==='in_progress'&&e.kind==='runtime_hours'&&!e.meterKey});
+   const t=ix.get(id)?.task,b=t&&parseBasis(t,d,ix,{allowUnbound:run.status==='in_progress'&&e.kind==='runtime_hours'&&!e.meterKey,legacyComplexFact:run.status==='in_progress'});
    if(!b?.ok||b.key!==e.key||b.kind!==e.kind||b.interval!==e.interval||b.planningMode!==e.planningMode||b.maxHoursPerDay!==e.maxHoursPerDay||b.meterKey!==e.meterKey||(e.kind==='runtime_hours'?b.nextHours!==e.nextHours:b.nextDate!==e.dueDate)){missing.push(id+': основание изменилось во время выполнения');continue}
    if(e.kind==='runtime_hours'){
     const h=num(r.runtimeMeterHours);
@@ -362,6 +366,14 @@
   for(const e of run.dueEntries){
    const id=String(e.taskId),r=run.taskResults?.[id],t=ix.get(id)?.task;
    if(!t||!r?.done||r.resultStatus!=='completed'||t.routeDue?.lastRunId===run.id)continue;
+   // A historical job may have been started before R9.6 discovered a hidden
+   // compound rule. Keep the actual service fact, do not advance a false cadence.
+   if(global.LubricaRouteAutoGrouping?.complexCadence?.(t)){
+    if(run.executionFact?.complexRecheckByTask?.[id])continue;
+    if(run.executionFact){run.executionFact.complexRecheckByTask=run.executionFact.complexRecheckByTask||{};run.executionFact.complexRecheckByTask[id]={reason:'INTERVAL_COMPLEX',serviceDate:run.date,actualHours:e.kind==='runtime_hours'?num(r.runtimeMeterHours):null,oldKey:e.key};}
+    if(e.kind==='runtime_hours'&&e.meterKey&&num(r.runtimeMeterHours)!=null)writeMeter(d,e.meterKey,num(r.runtimeMeterHours),run.date,null,{fact:true});
+    continue;
+   }
    const b=nextBasisFromFact(run,e,r,t.routeDue,route);if(!b)continue;
    t.routeDue=b;
    if(e.kind==='runtime_hours'&&b.meterKey)writeMeter(d,b.meterKey,b.readingHours,run.date,null,{fact:true});

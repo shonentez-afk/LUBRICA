@@ -49,7 +49,7 @@
    const unit=m[2],kind=/^(ч|час|моточас|мч)/.test(unit)?'runtime_hours':/^(дн|день|сут)/.test(unit)?'days':/^нед/.test(unit)?'weeks':/^мес/.test(unit)?'months':'years';
    return spec(kind,m[1]);
  }
- function scheduleFor(t){
+ function simpleScheduleFor(t){
    const s=t?.schedule||{},strategy=norm(s.strategy),raw=clean(s.legacyText||s.interval||t?.interval||t?.legacy?.interval);
    if(/по состояни|по событ|по требован/.test(strategy)||/по состояни|по событ|по требован|при то/.test(norm(raw)))return bad('NON_PERIODIC','Обслуживание по состоянию/событию не является периодическим маршрутом');
    const hrs=s.runtimeHours,cv=s.calendarValue,cu=norm(s.calendarUnit);
@@ -64,6 +64,62 @@
    if(!v)return bad('INTERVAL_MISSING','Не задана утверждённая периодичность');
    if((/по наработке/.test(strategy)&&v.kind!=='runtime_hours')||(/по календарю/.test(strategy)&&v.kind==='runtime_hours'))return bad('INTERVAL_STRATEGY_CONFLICT','Режим планирования не соответствует интервалу');
    return v;
+ }
+ // R9.6: technical limits are distinct from executable recurring cadence.
+ // Never reduce two limits, first service, cycles or a range to the old legacyText.
+ function complexCadence(t){
+   const s=t?.schedule||{},rule=norm(s.rule),raw=clean(s.legacyText||s.interval||t?.interval||t?.legacy?.interval),source=clean(s.source),errors=[];
+   const present=v=>v!=null&&clean(v)!=='',num=v=>{if(typeof v==='boolean'||!present(v))return null;const n=Number(clean(v).replace(',','.'));return Number.isFinite(n)&&n>0?n:null};
+   const fields={runtime_hours:['runtimeHours','approvedHours','calculatedHours'],days:['approvedDays','calculatedDays'],months:['approvedCalendarMonths','calculatedCalendarMonths','calculatedMonths'],cycles:['approvedMachineCycles','calculatedMachineCycles','approvedCycles','calculatedCycles']};
+   const values=Object.fromEntries(Object.entries(fields).map(([k,ks])=>[k,ks.filter(f=>present(s[f])).map(f=>({field:f,value:num(s[f])}))]));
+   if(present(s.calendarValue)&&present(s.calendarUnit)){
+    const c=spec(norm(s.calendarUnit),s.calendarValue);if(c&&['days','months'].includes(c.kind))values[c.kind].push({field:'calendarValue',value:c.value});else errors.push('CALENDAR_VALUE_INVALID');
+   }
+   const dims=Object.keys(values).filter(k=>values[k].some(x=>x.value!==null));
+   const first=num(s.firstChangeHours),hasFirst=present(s.firstChangeHours),rangeFields=['calculatedCalendarMonthsMin','calculatedCalendarMonthsMax','approvedCalendarMonthsMin','approvedCalendarMonthsMax'];
+   const hasRange=rangeFields.some(k=>present(s[k])),hasCycles=values.cycles.length>0||rule==='cycles';
+   const hasDual=rule==='whichever_first'||dims.length>1,nonperiodic=['condition','continuous'].includes(rule)||s.conditionBased===true;
+   // An ambiguous text is already blocked by the native simple parser. Include it
+   // in the same review register without interpreting slash as "or" or "first".
+   const ambiguous=!!raw&&!textSpec(raw)&&/\d\s*[-\u2013\u2014/]\s*\d|\u0438\u043b\u0438|\u0446\u0438\u043a\u043b|\u043f\u0435\u0440\u0432\u0430\u044f|\u043f\u0435\u0440\u0432\u044b\u0439|whichever|\bor\b/i.test(raw);
+   if(!hasFirst&&!hasRange&&!hasCycles&&!hasDual&&!nonperiodic&&!ambiguous)return null;
+   const limits=[];for(const [kind,rows] of Object.entries(values)){
+    if(rows.some(x=>x.value===null))errors.push('LIMIT_INVALID:'+kind);
+    const distinct=[...new Set(rows.map(x=>x.value).filter(x=>x!==null))];
+    if(distinct.length>1)errors.push('LIMIT_CONFLICT:'+kind);
+    if(distinct.length===1){const v=distinct[0];if(kind!=='runtime_hours'&&!Number.isSafeInteger(v)||v>({days:36500,months:1200}[kind]||1e9))errors.push('LIMIT_INVALID:'+kind);else limits.push({kind,value:v});}
+   }
+   if(hasFirst&&!first)errors.push('FIRST_INVALID');
+   if(hasDual&&(rule!=='whichever_first'||limits.length<2))errors.push('COMBINATION_UNCONFIRMED');
+   if(hasRange&&hasDual)errors.push('RANGE_COMBINATION_UNCONFIRMED');
+   if(nonperiodic&&(hasFirst||hasRange||hasDual||hasCycles))errors.push('NONPERIODIC_CONFLICT');
+   let range=null;
+   if(hasRange){const mins=[...new Set(['calculatedCalendarMonthsMin','approvedCalendarMonthsMin'].filter(k=>present(s[k])).map(k=>num(s[k])))],maxs=[...new Set(['calculatedCalendarMonthsMax','approvedCalendarMonthsMax'].filter(k=>present(s[k])).map(k=>num(s[k])))];
+    if(mins.length!==1||maxs.length!==1||!Number.isSafeInteger(mins[0])||!Number.isSafeInteger(maxs[0])||mins[0]<1||maxs[0]<mins[0]||maxs[0]>1200)errors.push('RANGE_INVALID');else range={kind:'months',min:mins[0],max:maxs[0]};
+    if(limits.some(x=>x.kind!=='months'||range&&(x.value<range.min||x.value>range.max)))errors.push('RANGE_CONFLICT');
+   }
+   if(hasFirst&&(!limits.some(x=>x.kind==='runtime_hours')||first>1e9))errors.push('FIRST_WITHOUT_RUNTIME');
+   if(hasCycles&&(!limits.some(x=>x.kind==='cycles')||!hasDual&&rule!=='cycles'))errors.push('CYCLE_UNCONFIRMED');
+   if(!limits.length&&!range&&!nonperiodic)errors.push('LIMIT_MISSING');
+   const parsed=textSpec(raw);if(parsed&&limits.length&&!limits.some(x=>x.kind===parsed.kind&&x.value===parsed.value)&&!(range&&parsed.kind===range.kind&&parsed.value>=range.min&&parsed.value<=range.max))errors.push('WORKING_INTERVAL_CONFLICT');
+   if(ambiguous&&!hasFirst&&!hasRange&&!hasCycles&&!hasDual&&!nonperiodic)errors.push('AMBIGUOUS_TEXT');
+   if(nonperiodic&&parsed)errors.push('NONPERIODIC_WORKING_INTERVAL');
+   if(ambiguous&&!parsed){
+    const clauses=norm(raw).split(/\s+(?:\u0438\u043b\u0438|or)\s+/),parsedClauses=clauses.map(textSpec);
+    const exactOr=rule==='whichever_first'&&clauses.length>1&&parsedClauses.every(Boolean)&&parsedClauses.length===limits.length&&new Set(parsedClauses.map(x=>x.kind)).size===limits.length&&parsedClauses.every(x=>limits.some(y=>y.kind===x.kind&&y.value===x.value));
+    const rm=norm(raw).match(/^(\d+)\s*[-\u2013\u2014]\s*(\d+)\s*(?:\u043c\u0435\u0441\.?|\u043c\u0435\u0441\u044f\u0446\u0430?|\u043c\u0435\u0441\u044f\u0446\u0435\u0432)$/);
+    const exactRange=!!(range&&rm&&Number(rm[1])===range.min&&Number(rm[2])===range.max);
+    if(!exactOr&&!exactRange)errors.push('VERIFY_RAW_INTERVAL');
+   }
+   if(!source)errors.push('SOURCE_MISSING');
+   const kind=nonperiodic?'nonperiodic':hasDual?'whichever_first':hasRange?'range':hasFirst?'first_service':hasCycles?'cycles':'ambiguous';
+   const key=JSON.stringify([1,kind,rule,limits,first,range,raw,source,clean(s.strategy)]);
+   return {kind,key,rule,source,raw,limits,firstHours:first,range,errors:[...new Set(errors)],valid:errors.length===0};
+ }
+ function scheduleFor(t){
+   const complex=complexCadence(t);
+   if(complex)return {...bad('INTERVAL_COMPLEX','\u0421\u043b\u043e\u0436\u043d\u0430\u044f \u043f\u0435\u0440\u0438\u043e\u0434\u0438\u0447\u043d\u043e\u0441\u0442\u044c: \u043e\u0442\u043a\u0440\u043e\u0439\u0442\u0435 \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u044c \u0441\u043b\u043e\u0436\u043d\u044b\u0445 \u0441\u0440\u043e\u043a\u043e\u0432. \u041d\u0435 \u0441\u0432\u043e\u0434\u0438\u0442\u044c \u043a \u043e\u0434\u043d\u043e\u043c\u0443 \u0438\u043d\u0442\u0435\u0440\u0432\u0430\u043b\u0443.'),complex};
+   return simpleScheduleFor(t);
  }
  function routeKey(r){
    return r?.groupingMode===MODE?JSON.stringify([String(r.lineId||''),String(r.areaId||''),String(r.serviceKey||''),String(r.scheduleKey||'')]):'';
@@ -96,5 +152,5 @@
   if(!R)return{ok:false,code:'AUTOMATION_REQUIRED',reason:'Модуль автоматизации маршрутов недоступен',groups:[],issues:[],token:''};
   return R.reconcile(d,o,engine);
  }
- global.LubricaRouteAutoGrouping=Object.freeze({MODE,serviceFor,scheduleFor,parseText:textSpec,describe,routeKey,matches,preview,workingRoutes,openPlan,runningTask,taskReserved,routeLocked,ownership});
+ global.LubricaRouteAutoGrouping=Object.freeze({MODE,serviceFor,scheduleFor,complexCadence,simpleScheduleFor,parseText:textSpec,describe,routeKey,matches,preview,workingRoutes,openPlan,runningTask,taskReserved,routeLocked,ownership});
 })(window);
