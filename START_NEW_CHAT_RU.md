@@ -1,6 +1,10 @@
 <!-- R8.2: 32/32 audit passed in CI f2a4155; Chromium passed. Full regression exposed native confirm and narrow PPR wording contract. Replaced native confirm with inline explicit confirmation; extended terminology audit only for the actual line PPR label. Full regression and ZIP passed ec32348; Chromium caught hidden attribute overridden by shared meta-card CSS. Scoped hidden rule added; browser test checks initial hidden state and cancellation. Check latest HEAD workflows before final acceptance. -->
 # LUBRICA — приёмка R8.2
 
+## R8.2 — геометрия подшипников
+
+Перед следующей сборкой учитывать [исправление геометрии корпусных подшипников](project/R82_BEARING_GEOMETRY_RU.md), включая отдельные d, D, B, C, B1 и диаметр вала. Предыдущий программный коммит `00ef170` прошёл [полную регрессию](https://github.com/shonentez-afk/LUBRICA/actions/runs/46572501130) и [Chromium](https://github.com/shonentez-afk/LUBRICA/actions/runs/46572501037). Дополнение SKF FY17TF/FY55TF/FYTB40TF требует повторной CI. Нормы и история не изменяются автоматически; заводские JSON не публикуются.
+
 ## 01.12.2026 — откуда продолжать
 
 Рабочий кандидат с интерактивным руководством — [`11f7aa8`](https://github.com/shonentez-afk/LUBRICA/commit/11f7aa87618c23744f079f16330456daf24283de), ветка `feature/route-safety-ux-20261119`, [PR #23 Draft](https://github.com/shonentez-afk/LUBRICA/pull/23) поверх PR #22. Маршрутный пакет R82-01…13 реализован. Встроенное руководство охватывает весь рабочий цикл, 18 разделов и 38 файлов скриншотов из приложения.

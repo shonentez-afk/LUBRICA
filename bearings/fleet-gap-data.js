@@ -67,11 +67,12 @@ ukUnit('UKP211','211',{alias:'UKP 211',housingStyle:'pillow_block',housingStyleL
 
 // SKF Y-bearing units. d/D/B are insert-bearing dimensions, not housing envelope.
 const skfInsert={
+  17:{code:'203',designation:'YAR203-2F'},
   20:{code:'204',designation:'YAR204-2F'},25:{code:'205',designation:'YAR205-2F'},30:{code:'206',designation:'YAR206-2F'},35:{code:'207',designation:'YAR207-2F'},
   40:{code:'208',designation:'YAR208-2F'},45:{code:'209',designation:'YAR209-2F'},50:{code:'210',designation:'YAR210-2F'},55:{code:'211',designation:'YAR211-2F'},60:{code:'212',designation:'YAR212-2F'}
 };
 // SKF YAR dimensions are SKF data, not a copied NSK UC table.
-const skfInsertGeometry=Object.freeze({"204":{"d":20,"D":47,"B":31,"C":14},"205":{"d":25,"D":52,"B":34.1,"C":15},"206":{"d":30,"D":62,"B":38.1,"C":18},"208":{"d":40,"D":80,"B":49.2,"C":21},"209":{"d":45,"D":85,"B":49.2,"C":22},"210":{"d":50,"D":90,"B":51.6,"C":22},"212":{"d":60,"D":110,"B":65.1,"C":26}});
+const skfInsertGeometry=Object.freeze({"203":{"d":17,"D":40,"B":27.4,"C":12},"204":{"d":20,"D":47,"B":31,"C":14},"205":{"d":25,"D":52,"B":34.1,"C":15},"206":{"d":30,"D":62,"B":38.1,"C":18},"207":{"d":35,"D":72,"B":42.9,"C":19},"208":{"d":40,"D":80,"B":49.2,"C":21},"209":{"d":45,"D":85,"B":49.2,"C":22},"210":{"d":50,"D":90,"B":51.6,"C":22},"211":{"d":55,"D":100,"B":55.6,"C":25},"212":{"d":60,"D":110,"B":65.1,"C":26}});
 function skfYUnit(designation,bore,unitMassKg,housingStyle,housingStyleLabel,extra={}){
   const m=skfInsert[bore],r=m?skfInsertGeometry[m.code]:null;if(!r)return;
   add({id:`FLEET-${cleanKey(designation)}`,designation,d:bore,D:r.D,B:r.B,C:r.C,B1:r.B,shaftDiameterMm:bore,geometryBasis:'insert_inner_ring',geometryReferenceManufacturer:'SKF',geometrySource:'https://www.skf.com/group/products/rolling-bearings/ball-bearings/insert-bearings/productid-'+encodeURIComponent(m.designation.replace('YAR','YAR ')),bearingType:'bearing_unit',manufacturer:'SKF',insertDesignation:m.designation,insertBearingType:'insert_ball_set_screw',insertMassKg:null,unitMassKg:unitMassKg??null,housingStyle,housingStyleLabel,source:'skf_y_bearing_catalog',sourceConfidence:'oem_exact',sourceNote:'SKF Y-bearing unit. d/D/B относятся к вставному Y-подшипнику; масса unit — к полному корпусному узлу. Запись добавлена по фактическому парку.',...extra});
@@ -89,13 +90,17 @@ skfYUnit('SYF20TF',20,0.43,'flangeless_pillow','узел с коротким о�
 skfYUnit('SYF30TF',30,0.90,'flangeless_pillow','узел с коротким основанием');
 skfYUnit('SYF40TF',40,1.50,'flangeless_pillow','узел с коротким основанием');
 // Square flanges.
+// SKF Y-bearings and Y-bearing units, PUB BU/P1 13728 EN, pp. 92–93, 179.
+skfYUnit('FY17TF',17,null,'four_bolt_flange','квадратный фланцевый узел');
 skfYUnit('FY20TF',20,0.60,'four_bolt_flange','квадратный фланцевый узел');
 skfYUnit('FY25TF',25,0.77,'four_bolt_flange','квадратный фланцевый узел');
 skfYUnit('FY30TF',30,1.10,'four_bolt_flange','квадратный фланцевый узел');
 skfYUnit('FY40TF',40,1.90,'four_bolt_flange','квадратный фланцевый узел');
 skfYUnit('FY45TF',45,2.10,'four_bolt_flange','квадратный фланцевый узел');
+skfYUnit('FY55TF',55,null,'four_bolt_flange','квадратный фланцевый узел');
 // Oval flanges.
 skfYUnit('FYTB30TF',30,0.93,'two_bolt_flange','овальный двухболтовый фланцевый узел');
+skfYUnit('FYTB40TF',40,null,'two_bolt_flange','овальный двухболтовый фланцевый узел');
 skfYUnit('FYTB45TF',45,1.80,'two_bolt_flange','овальный двухболтовый фланцевый узел');
 // Round flanges.
 skfYUnit('FYC25TF',25,0.93,'round_flange','круглый фланцевый узел');

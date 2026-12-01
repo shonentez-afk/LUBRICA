@@ -269,7 +269,7 @@ function housedUnitCode(designation){
   const raw=String(designation||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   // Detect SKF Y-bearing family designations before baseDesignation strips generic cage suffix M.
   const yRaw=raw.match(/^(?:SYF|SY|FYTB|FYC|FY|TU|P)(\d{2,3})(?:TF|TR|FM|WF)$/);
-  if(yRaw){const bore=Number(yRaw[1]);const map={20:'204',25:'205',30:'206',35:'207',40:'208',45:'209',50:'210',55:'211',60:'212',65:'213',70:'214',75:'215',80:'216',85:'217',90:'218'};return map[bore]||null;}
+  if(yRaw){const bore=Number(yRaw[1]);const map={17:'203',20:'204',25:'205',30:'206',35:'207',40:'208',45:'209',50:'210',55:'211',60:'212',65:'213',70:'214',75:'215',80:'216',85:'217',90:'218'};return map[bore]||null;}
   if(/^SYT\d{2,3}[FL]$/.test(raw))return null;
   const d=baseDesignation(designation);
   const m=String(d||'').match(/(?:UC|UK|UEL|UCP|UCF|UCFS|UCFC|UCFL|UCT|UCPA|UKP|UKF|UKHA|UKFS|UKFC|UKFL|UKT)(\d{3})/);

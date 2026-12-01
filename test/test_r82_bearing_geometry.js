@@ -9,7 +9,8 @@ const expect={
  UKFC215:[75,130,44,34,73,65],UKFL205:[25,52,23,17,35,20],UKP205:[25,52,23,17,35,20],
  UKF211:[55,100,35,25,59,50],UKF216:[80,140,45,35,78,70],
  UKF213:[65,120,40,32,65,60],UKFC212:[60,110,38,27,62,55],UKFL208:[40,80,31,21,46,35],
- SY30FM:[30,62,23.8,18,35.7,30],SYF45WF:[45,85,42.8,22,56.3,45]
+ SY30FM:[30,62,23.8,18,35.7,30],SYF45WF:[45,85,42.8,22,56.3,45],
+ FY17TF:[17,40,27.4,12,27.4,17],FY55TF:[55,100,55.6,25,55.6,55],FYTB40TF:[40,80,49.2,21,49.2,40]
 };
 for(const [name,values] of Object.entries(expect)){
  const hit=L.lookup(name),r=hit.record;assert(r,name);
@@ -32,6 +33,10 @@ for(const r of units){
   if(profile?.insert&&!r.geometryVariantRequiresConfirmation)assert.deepStrictEqual([r.d,r.D,r.B],[profile.insert.d,profile.insert.D,profile.insert.B],r.designation);
   uc++;
  }
+}
+for(const [unit,insert,code] of [['FY 17 TF','YAR203-2F','203'],['FY 55 TF','YAR211-2F','211'],['FYTB 40 TF','YAR208-2F','208']]){
+  const r=L.lookup(unit);assert.strictEqual(r.record?.insertDesignation,insert,unit);assert.strictEqual(O.housedUnitCode(unit),code,unit);assert(O.housedUnitReferenceProfile(unit),unit+' protected reference');
+  assert.strictEqual(r.record?.unitMassKg,null,unit+' unverified mass must remain unknown');
 }
 assert(L.lookup('UKFC 215D').parsed.unitVariant==='closed_end_cover');
 assert(L.lookup('UKFC 215D1').record.B===44);
