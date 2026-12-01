@@ -9,3 +9,9 @@ FAIL full regression on this head: two commands failed; project memory version r
 PASS preceding R9.8 full regression and Chromium: a573c1e37f6080aa7728b7bf7b92b8c6c3ef0835, runs 46610112584 and 46610112571. This does not prove a new full pass.
 
 New corrective commit requires full regression and browser re-run. Full acceptance remains PENDING. No final release ZIP verified yet. Private production JSON and manual Windows Edge acceptance remain OPEN. No production release approval.
+
+Observed source head: dbf44ab41658ebd445e27a37a7d6b3bca0c2e9d7
+PASS full regression, ALL INTEGRATION TESTS PASS, run 46611482542, job 142517556501.
+PASS Chromium and extracted ZIP, run 46611482480.
+FAIL final packaging after regression: tracked working tree changed by the test run; strict clean-checkout guard correctly stopped packaging. No released artifact from this run.
+Correction: both build jobs package a new detached Git worktree at the exact tested HEAD; keep the strict cleanliness, runtime allowlist, checksum and extracted-browser checks. New CI pending.

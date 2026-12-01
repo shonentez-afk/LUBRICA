@@ -156,7 +156,10 @@ jobs:
         run: bash test/run_all.sh
       - name: Build and verify clean R9 ZIP
         run: |
-          python tools/build_r9_clean_package.py --out "$RUNNER_TEMP/r9-package"
+          # Regression tests can generate tracked reports; never package their working tree.
+          git status --short --untracked-files=no
+          git worktree add --detach "$RUNNER_TEMP/r9-clean-source" HEAD
+          python "$RUNNER_TEMP/r9-clean-source/tools/build_r9_clean_package.py" --out "$RUNNER_TEMP/r9-package"
           cd "$RUNNER_TEMP/r9-package"
           sha256sum -c LUBRICA_1_0_34_0_R9_RC1.zip.sha256
           unzip -tq LUBRICA_1_0_34_0_R9_RC1.zip
