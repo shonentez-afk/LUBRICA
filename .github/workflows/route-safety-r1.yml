@@ -4,8 +4,12 @@ on:
   pull_request:
     branches:
       - feature/stage5b-conveyor-families-20261105
+      - feature/route-safety-ux-20261119
       - main
     paths:
+      - 'qa/plant-completion*.js'
+      - 'import/candidates.js'
+      - 'test/test_r9_plant_completion.js'
       - 'bearings/**'
       - 'lubrication/task-editor.js'
       - 'components/bearing-adapter.js'

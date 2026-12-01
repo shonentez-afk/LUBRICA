@@ -1,5 +1,9 @@
 <!-- R8.2: 32/32 audit passed in CI f2a4155; Chromium passed. Full regression exposed native confirm and narrow PPR wording contract. Replaced native confirm with inline explicit confirmation; extended terminology audit only for the actual line PPR label. Full regression and ZIP passed ec32348; Chromium caught hidden attribute overridden by shared meta-card CSS. Scoped hidden rule added; browser test checks initial hidden state and cancellation. Check latest HEAD workflows before final acceptance. -->
-# LUBRICA — приёмка R8.2
+# LUBRICA — R9: пакетное заполнение базы
+
+Новая ветка `feature/r9-plant-completion-20261201` от R8.2 `5a307d0` (обе CI success). [План R9](project/R9_PLANT_COMPLETION_PLAN_RU.md). R9.1 — полный предварительный анализ без записи, затем R9.2–R9.9. Стабильная ветка R8.2 не изменена. Заводские данные не публикуются.
+
+# История приёмки R8.2
 
 ## R8.2 — разрешение записи JSON (01.12.2026)
 
