@@ -12,6 +12,14 @@ on:
       - 'test/test_r9_plant_batch.js'
       - 'test/test_r9_pass2.js'
       - 'test/test_r9_pass3.js'
+      - 'qa/plant-special*.js'
+      - 'test/test_r9_pass4.js'
+      - 'test/test_r9_pass4_browser.py'
+      - 'qa/engineering-decisions.js'
+      - 'qa/task-readiness.js'
+      - 'qa/qa-engine.js'
+      - 'calculations/simple-service-adapters.js'
+      - 'oscillating/oscillating-linkage-arrangement.js'
       - 'qa/plant-route-bridge*.js'
       - 'core/state.js'
       - 'components/binding.js'
@@ -74,6 +82,7 @@ jobs:
           python test/test_route_workload_r4_browser.py
           python test/test_route_automation_r5_browser.py
           python test/test_route_r6_file_browser.py
+          python test/test_r9_pass4_browser.py
       - name: Export screenshots
         if: always()
         uses: actions/upload-artifact@v4

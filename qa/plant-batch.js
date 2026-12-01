@@ -29,6 +29,10 @@ const PASSIVE=[
  ['CHAIN_SPROCKET',/^звезда\s+цепная(?:\s|$)/u,'Звёздочка учитывается в составе цепной передачи; смазка цепи и опор проверяется отдельно.'],
  ['PASSIVE_CONTROL',/^(?:катушка\s+электромагнитная|магнит\s+позиционный|тэн|стеклоткань)(?:\s|$)/u,'Электрическая или неподвижная технологическая деталь — конструктивный контекст.'],
  ['PASSIVE_INSTRUMENT',/^(?:манометр|реле\s+давления|глушитель|ресивер\s+воздушный)(?:\s|$)/u,'Пассивная контурная позиция: не отдельная смазываемая опора.'],
+ ['STATIC_PROCESS',/^(?:стенка\s+(?:внутренняя|наружная)|футеровка\s+сифона|фурма|насадка\s+фурмы|изложница|вкладыш\s+для\s+выпуска\s+железа|крепежный\s+фланец|кронштейны\s+консольные|отверстие\s+для\s+измерений|подключение\s+к\s+отсосу|решетка\s+bl\.|балка\s+амортизационная\s+remaslide)(?:\s|$)/u,'Неподвижная технологическая или монтажная деталь; обслуживаемые подвижные узлы учитываются отдельно.'],
+ ['STATIC_ELECTRICAL',/^(?:электронагреватель|энкодер|указатель\s+уровня|поплавок\s+для|коробка\s+распределительная|усилитель\s+нормирующий|лампа\s+сигнальная|батарея|термометр\s+бесконтактный|термостат|индикатор\s+загрязнения|расходомер|излучатель\s+(?:lt120|осги)|приемник\s+lr120)(?:\s|$)/u,'Измерительный, сигнальный или электрический элемент: не самостоятельная точка смазки.'],
+ ['STATIC_AUXILIARY',/^(?:прокладка\s+фетр|защита\s+от\s+проворачивания|планка\s+полиуретановая|планка\s+для\s+кулачков|штифт\s+зажимной|пластина\s+ножевая|вставка\s+перед\s+ножом|упор\s+ножа\s+резиновый|контрнож\s+резиновый|хомут\s+червячный|заглушка|емкость\s+для\s+клея|пила\s+ленточная\s+\d|нож\s+\d|набор\s+торцевых\s+плит|модуль\s+3hac)(?:\s|$)/u,'Пассивная деталь или инструмент; отдельное обслуживание подвижных узлов сохраняется.'],
+ ['STATIC_IDENTIFIED',/^(?:приемник\s+lr120tb45|излучатель\s+lt120tb45|магнит\s+btl5-f-|модуль\s+3hac\d|пила\s+ленточная\s+\d|нож\s+\d|решетка\s+bl\.\d)/u,'Идентифицированная измерительная, электрическая или сменная режущая деталь; не отдельная точка периодической смазки.'],
  ['ELECTRIC',/^(?:датчик|выключатель|потенциометр|электромагнитная\s+катушка|кабель|штекер)(?:\s|$)/u,'Пассивная измерительная или электрическая позиция; механические узлы обслуживаются отдельно.']
 ];
 function contextRule(c){
@@ -54,6 +58,15 @@ function classifyHint(c){
  if(/^цапфа\s+поворотная/u.test(n))return hint('Поворотная цапфа','Проверить обслуживаемый шарнир, материал пары и канал подачи.','joint');
  if(/^лубрикатор(?:\s|$)/u.test(n))return hint('Система подачи смазки','Уточнить модель, ёмкость, число подключённых физических точек и цикл подачи; не дублировать обслуживаемые точки.');
  if(/^(?:рельс|каретка)(?:\s|$)/u.test(n))return hint('Линейный механизм','Уточнить пару трения, количество обслуживаемых кареток, способ подачи и OEM.','guide');
+ if(/^шарик\s*винтовая\s+пара/u.test(n))return hint('Шарико-винтовая пара','Уточнить модель, число гаек, фактическое место подачи и OEM-норму.','ball_screw');
+ if(/^винт\s+с\s+трапециедальной\s+резьбой/u.test(n))return hint('Трапецеидальный винт','Проверить обслуживаемую пару винт–гайка, фактический ход и инструкцию производителя.','screw');
+ if(/^круг\s+поворотный/u.test(n))return hint('Поворотный узел','Проверить исполнение опорно-поворотного устройства, маслёнки и отдельную зубчатую пару.');
+ if(/^(?:инжектор\s+масла|дозатор\s+смазки)(?:\s|$)/u.test(n))return hint('Централизованная подача','Подтвердить дозатор, число выходов, карту подключённых точек и цикл подачи.','central_point');
+ if(/^(?:узел\s+натяжения|механизм\s+(?:храповый|приводной)|актуатор|кулачок|тормоз|ротор|маховик|виброопоры|корона\s+зубчатая|двери|штанга|траверса|консоль|фиксатор|стопор\s+механический)(?:\s|$)/u.test(n))return hint('Механический узел','Уточнить подвижные пары, тип опор, фактические места смазки или отсутствие обслуживания.');
+ if(/^(?:пневмодроссель|осушитель|дозатор\s+каскадный|деаэратор|вентиль|кран\s+шаровой|электромагнитный\s+клапан|бак\s+расширительный|станция\s+клеевая|jasta\s+ldk|сифон|насадка\s+контрольная|эластичная\s+зона|t-часть\s+дутья|фреза\s+грязевая|фитинг-соединитель|переходник|крепление\s+на\s+вилку)(?:\s|$)/u.test(n))return hint('Узел / часть технологической системы','Проверить функцию и OEM; отдельную точку создавать только по подтверждённому обслуживаемому месту.');
+ if(/^jasta\s+ldk-/u.test(n))return hint('Дисковая заслонка','Проверить точное исполнение заслонки JASTA, опоры вала и требования OEM к обслуживанию.');
+ if(/^несущий\s+элемент(?:\s|$)/u.test(n))return hint('Несущая конструкция','Уточнить, неподвижная ли деталь или содержит обслуживаемое соединение.');
+ if(/^корпус\s+(?:snl|snh)\s+\d/u.test(n))return hint('Корпус опоры','Уточнить внутренний подшипник, реальную опору и обслуживание корпуса; не считать корпус самостоятельной второй опорой.');
  if(/^серводвигатель(?:\s|$)/u.test(n))return {...hint('Серводвигатель','Проверить точное исполнение двигателя, сервисные места DE/NDE и инструкцию производителя.'),candidateEquipmentType:'motor',candidateKind:'equipment_template'};
  return null;
 }
@@ -359,7 +372,7 @@ function prepareFans(d,options,audit,allow,changes){
   const ps=d.lubricationPoints.filter(p=>!old.lubricationPoints.has(p.id));if(ps.length!==specs.length)throw Error(id+': неожиданный состав точек вентилятора');
   for(const p of ps){const z=portMap.get(p.fanLubrication?.housingId+':'+p.fanLubrication?.portIndex);if(!z)throw Error(id+': не сопоставлена зона смазки');p.feedMethod=text(z.feedMethod);p.location=p.name;p.engineeringSources={...(p.engineeringSources||{}),physical:{reference:text(z.sourceReference||ref),serviceAccessConfirmed:true,reason}};
    changes.push({kind:'point',id:p.id,name:p.name,detail:'Подтверждённая зона вентилятора'});
-   for(const t of d.tasks.filter(t=>t.lubricationPointId===p.id&&!old.tasks.has(t.id))){applyConfirmedNorm(t,z.norms?.[t.activityType],d);changes.push({kind:'task_new',id:t.id,name:t.operation,detail:'На проверке · '+p.name});}
+   for(const t of d.tasks.filter(t=>t.lubricationPointId===p.id&&!old.tasks.has(t.id))){if(z.oemInput!=null){if(!global.LubricaPlantSpecial)throw Error('Профиль OEM вентилятора не загружен');const v=global.LubricaPlantSpecial.fanValues(p,t,z,fan,arrangement.housings.find(h=>h.id===p.fanLubrication?.housingId));if(v)applyValues(t,v);}applyConfirmedNorm(t,z.norms?.[t.activityType],d);changes.push({kind:'task_new',id:t.id,name:t.operation,detail:'На проверке · '+p.name});}
   }
   changes.push({kind:'fan',id,name:e.name,detail:direct?'Прямой привод: отдельные опоры отсутствуют':'Подтверждённые места подачи: '+ps.length});
  }
@@ -475,6 +488,7 @@ function preview(input,options={}){
  const inScope=r=>(!options.lineId||r.lineId===options.lineId)&&(!options.areaId||r.areaId===options.areaId);
  const manifest=options.manifest==null?[]:options.manifest;if(!Array.isArray(manifest))throw Error('Реестр подтверждений должен быть массивом.');
  d=prepareConstructors(d,options,audit,allow,changes);d=prepareGearboxes(d,options,audit,allow,changes);d=prepareFans(d,options,audit,allow,changes);prepareProfiles(d,options,audit,allow,changes,protectedSet);
+ if(['motors','oscillating','central'].some(k=>options[k]!==undefined)){if(!global.LubricaPlantSpecial)throw Error('Не загружен профильный пакет R9.');global.LubricaPlantSpecial.prepare(d,options,audit,allow,changes,{equipmentIdentity,motorValues,applyValues,applyConfirmedNorm,newPointCalculation});}
  const parts=byId(d.components),equipment=byId(d.equipment),pts=byId(d.lubricationPoints);
  const selected=manifest.filter(x=>x?.confirmed===true),selectedIds=new Set();if(selected.length>1000)throw Error('За один проход не более 1000 подтверждённых ТМЦ.');
  for(const item of selected){const id=text(item.componentId);if(!id||selectedIds.has(id))throw Error('Повторная или отсутствующая ТМЦ в реестре');selectedIds.add(id)}
@@ -544,7 +558,7 @@ function preview(input,options={}){
  }
  prepareAnalogs(input,d,options,audit,allow,changes);
  const g=guard(input,d,allow);if(!g.ok)return{ok:false,errors:g.issues};
- const summary={fans:changes.filter(x=>x.kind==='fan').length,profiles:changes.filter(x=>x.kind==='profile').length,classification:changes.filter(x=>x.kind==='classification').length,context:changes.filter(x=>x.kind==='context').length,createdPoints:changes.filter(x=>x.kind==='point').length,createdTasks:changes.filter(x=>x.kind==='task_new').length,filledTasks:changes.filter(x=>x.kind==='task_fill').length,analogs:changes.filter(x=>x.kind==='analog').length,changes:changes.length};
+ const summary={motors:changes.filter(x=>x.kind==='motor').length,oscillating:changes.filter(x=>x.kind==='oscillating').length,central:changes.filter(x=>x.kind==='central').length,fans:changes.filter(x=>x.kind==='fan').length,profiles:changes.filter(x=>x.kind==='profile').length,classification:changes.filter(x=>x.kind==='classification').length,context:changes.filter(x=>x.kind==='context').length,createdPoints:changes.filter(x=>x.kind==='point').length,createdTasks:changes.filter(x=>x.kind==='task_new').length,filledTasks:changes.filter(x=>x.kind==='task_fill').length,analogs:changes.filter(x=>x.kind==='analog').length,changes:changes.length};
  const report={ok:true,summary,changes,warnings,requiresConfirmation:true,createsApprovedTasks:false,changesRoutes:false};plans.set(report,{before,working:d,allow});return report;
  }catch(e){return{ok:false,errors:[text(e.message||e)]}}
 }

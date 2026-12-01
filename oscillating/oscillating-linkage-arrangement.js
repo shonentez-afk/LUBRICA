@@ -182,5 +182,18 @@ function open(rootId){
  saveState(database,root,draft,result,applied);Core.State.setDatabase(Core.Database.normalize(database));global.LubricaApp?.refreshFromCore?.();global.LubricaApp?.renderAll?.();global.LubricaStructure?.render?.();global.LubricaCandidates?.render?.();const ok=!result.unresolved.length;const message=result.specs.length?`Создано/подтверждено точек: ${result.specs.length}${result.unresolved.length?` · требуют уточнения: ${result.unresolved.length}`:''}`:result.unresolved.length?`Точки не созданы: требуют уточнения ${result.unresolved.length} соединений`:'Конструкция подтверждена: обслуживаемые точки не требуются.';global.LubricaApp?.showToast?.(message,ok?'success':'warn');dlg.classList.remove('candidate-finalize-dialog');dlg.close();};
  dlg.showModal();};render();
 }
+// First confirmed scheme only, for the R9 transaction. No stale-point removal or route edits.
+function prepareInitial(database,root,draft,service){
+ if(!root||root.oscillatingArrangement||(database.lubricationPoints||[]).some(p=>String(p.candidateOriginKey||'').startsWith('equipment:'+root.id+':osc_')))return {ok:false,errors:['Existing scheme must be edited in the native wizard']};
+ const result=validateAndBuild(database,root,draft,service);
+ if(result.unresolved.length||!result.specs.length)return {ok:false,errors:result.unresolved.length?result.unresolved:['No confirmed service connections']};
+ if(draft.some(e=>e.manualDraft||!e.id))return {ok:false,errors:['Batch requires existing source elements']};
+ const F=global.LubricaCandidateFinalizer;if(!F?.applyConfirmedSpecs)return {ok:false,errors:['Candidate finalizer missing']};
+ persistElementContext(database,root,draft);
+ const applied=F.applyConfirmedSpecs(database,'equipment',root,root,{id:'oscillating_linkage',title:'Система качания / рычажный механизм'},result.specs);
+ refreshPointContext(database,root,result.specs);markLinkedComponents(database,result.specs);saveState(database,root,draft,result,applied);
+ return {ok:true,createdPointIds:applied.createdPointIds};
+}
+API.prepareInitial=prepareInitial;
 API.roleOf=roleOf;API.sideOf=sideOf;API.evidence=evidence;API.rootForEquipment=rootForEquipment;API.rootForRecord=rootForRecord;API.open=open;API.defaultConnections=defaultConnections;API.validateAndBuild=validateAndBuild;API.syncGeneratedArtifacts=syncGeneratedArtifacts;API.removeMissingManualElements=removeMissingManualElements;API.refreshPointContext=refreshPointContext;API.CONNECTION_TYPES=CONNECTION_TYPES;API.ROLE_LABELS=ROLE_LABELS;
 })(window);
