@@ -6,15 +6,27 @@ let activeDatabaseDirectoryHandle=null;
 let fileAutosaveTimer=null;
 // File writes are serialized per application session. Never queue a stale database snapshot.
 let fileWriteTail=Promise.resolve(),activeFileSession=null,fileSessionEpoch=0;
-function fileState(text){const el=$("#saveState");if(el)el.textContent=text}
+function fileState(text){if(activeFileSession)activeFileSession.statusText=text;const el=$("#saveState");if(el)el.textContent=text}
 function bindDatabaseFile(handle=null,baseline=null,directory=null){
   clearTimeout(fileAutosaveTimer);fileAutosaveTimer=null;fileSessionEpoch++;
   activeDatabaseFileHandle=handle;activeDatabaseDirectoryHandle=directory;
-  activeFileSession=handle?{handle,baseline,lastSavedState:null,paused:false,reported:false}:null;
+  activeFileSession=handle?{handle,baseline,lastSavedState:null,paused:false,reported:false,pauseReason:"",pauseSequence:0,statusText:""}:null;
   return activeFileSession;
 }
 function staleFileError(e){return ['InvalidStateError','NotReadableError'].includes(e?.name)||/state cached in an interface object|state had changed since it was read from disk/i.test(String(e?.message||e))}
 function externalFileChange(){const e=new Error('JSON-файл изменён вне текущей сессии. Сохраните отдельную копию.');e.name='FileChangedError';return e}
+function filePermissionError(e){return ['FileWritePermissionError','NotAllowedError','SecurityError'].includes(e?.name)}
+function permissionRequired(){const e=new Error('Не выдано разрешение браузера на запись JSON.');e.name='FileWritePermissionError';return e}
+async function fileWritePermission(handle,{request=false}={}){
+  // Request directly inside the user gesture, before reading/normalizing large JSON or joining the write queue.
+  // The timer is allowed to query only; it must never start a permission prompt.
+  const mode={mode:'readwrite'};
+  try{
+    if(request&&typeof handle.requestPermission==='function')return (await handle.requestPermission(mode))==='granted';
+    if(typeof handle.queryPermission==='function')return (await handle.queryPermission(mode))==='granted';
+    return true; // Older implementations and handles without the permission API: createWritable remains the gate.
+  }catch(e){if(filePermissionError(e)||e?.name==='AbortError')return false;throw e}
+}
 async function readDatabaseFileText(handle){
   try{return await (await handle.getFile()).text()}
   catch(e){if(!staleFileError(e))throw e;return await (await handle.getFile()).text()}
@@ -35,6 +47,7 @@ async function writeDatabaseToHandle(db,handle,session,{manual=false}={}){
       if(attempted&&disk===data){session.baseline=data;session.lastSavedState=snapshot;return true}
       if(disk!==session.baseline)throw externalFileChange();
       if(!manual&&(disk===data||session.lastSavedState===snapshot)){session.lastSavedState=snapshot;return true}
+      if(!await fileWritePermission(handle))throw permissionRequired();ensure();
       writable=await handle.createWritable({mode:'exclusive'});ensure();
       if(await readDatabaseFileText(handle)!==session.baseline)throw externalFileChange();ensure();
       attempted=true;await writable.write(data);ensure();
@@ -53,14 +66,20 @@ async function writeDatabaseToHandle(db,handle,session,{manual=false}={}){
 }
 async function pauseFileAutosave(session,e){
   if(session!==activeFileSession)return false;
-  session.paused=true;clearTimeout(fileAutosaveTimer);fileAutosaveTimer=null;
+  const reason=e?.name==='FileChangedError'?'conflict':filePermissionError(e)?'permission':'failure';
+  // A later denied permission must not downgrade an existing conflict/failure into a resumable state.
+  if(session.paused&&session.pauseReason&&session.pauseReason!=='permission'&&reason==='permission')return false;
+  session.paused=true;session.pauseReason=reason;const seq=++session.pauseSequence;clearTimeout(fileAutosaveTimer);fileAutosaveTimer=null;
+  const action=reason==='permission'?' · разрешите запись через «Сохранить JSON»':' · сохраните копию';
+  const label=reason==='conflict'?'JSON изменён извне':reason==='permission'?'Нет разрешения на запись JSON':'Запись JSON приостановлена';
+  fileState('● '+label+action);
   let recovered=false;
   try{const db=LubricaCore.State.getDatabase();if(db)recovered=!!(await LubricaCore.Storage?.saveRecovery?.(db,'file-autosave-failed'))}catch(_){}
-  if(session!==activeFileSession)return false;
-  const conflict=e?.name==='FileChangedError',prefix=recovered?'● Автокопия обновлена':'● Изменения в памяти';
-  fileState(prefix+' · '+(conflict?'JSON изменён извне':'запись JSON приостановлена')+' · сохраните копию');
+  if(session!==activeFileSession||!session.paused||seq!==session.pauseSequence)return false;
+  fileState((recovered?'● Автокопия обновлена':'● Изменения в памяти')+' · '+label+action);
   if(!session.reported){session.reported=true;console.warn('File autosave paused',e);
-   window.LubricaSystem?.notify?.((conflict?'Автосохранение остановлено: JSON-файл изменён извне.':'Автосохранение в JSON-файл приостановлено: '+(e.message||e))+'. '+(recovered?'Автокопия обновлена.':'Надёжная автокопия не подтверждена.')+' Нажмите «Сохранить JSON» и выберите новый файл.','warn',{module:'autosave',stack:e?.stack||''});
+    const message=reason==='permission'?'Автосохранение в файл ожидает разрешения браузера. Нажмите «Сохранить JSON» и разрешите запись в текущий файл.':reason==='conflict'?'Автосохранение остановлено: JSON-файл изменён извне. Нажмите «Сохранить JSON» и выберите новый файл.':'Автосохранение в JSON-файл приостановлено: '+(e.message||e)+'. Нажмите «Сохранить JSON» и выберите новый файл.';
+    window.LubricaSystem?.notify?.(message+' '+(recovered?'Автокопия обновлена.':'Надёжная автокопия не подтверждена.'),'warn',{module:'autosave',stack:e?.stack||''});
   }
   return false;
 }
@@ -72,8 +91,8 @@ function queueFileSave(session=activeFileSession,{manual=false}={}){
       const db=LubricaCore.State.getDatabase();if(!db)return false;
       const report=window.LubricaCore?.DatabaseSafety?.inspect?.(db);if(report&&!report.ok)throw new Error('Сохранение остановлено: '+report.issues.join(' '));
       await writeDatabaseToHandle(db,session.handle,session,{manual});
-      if(session===activeFileSession)fileState('● '+(manual?'Сохранено':'Автосохранено')+' · '+session.handle.name);
-      return session===activeFileSession;
+      if(session===activeFileSession&&!session.paused)fileState('● '+(manual?'Сохранено':'Автосохранено')+' · '+session.handle.name);
+      return session===activeFileSession&&!session.paused;
     }catch(e){return await pauseFileAutosave(session,e)}
   };
   const result=fileWriteTail.then(run,run);fileWriteTail=result.catch(()=>false);return result;
@@ -86,6 +105,7 @@ function scheduleFileAutosave(event){
   // synchronously, before the new database could be written to the previous file.
   if(event?.detail?.reason==='activate'||event?.detail?.reason==='demo-start'){bindDatabaseFile();return}
   if(window.LubricaCore?.State?.isDemo?.()!==false||!activeFileSession||activeFileSession.paused)return;
+  fileState('● Изменения ожидают записи · '+activeFileSession.handle.name);
   clearTimeout(fileAutosaveTimer);fileAutosaveTimer=setTimeout(()=>{fileAutosaveTimer=null;autosaveActiveFile()},700)
 }
 window.addEventListener('lubrica:database-changed',scheduleFileAutosave);
@@ -119,30 +139,78 @@ async function createNewDatabase(){
   const proceed=()=>openAction("Новая база","Укажите название базы. После нажатия «Выбрать папку» приложение предложит каталог для хранения JSON-файла.",[{label:"Отмена",kind:"ghost"},{label:"Выбрать папку и создать",kind:"primary",run:async()=>{const name=$("#newDatabaseName")?.value.trim()||"Новая база";try{let dir=null,fileHandle=null,baseline=null;if(window.showDirectoryPicker){dir=await window.showDirectoryPicker({mode:'readwrite'});fileHandle=await dir.getFileHandle(safeDbFileName(name),{create:true});baseline=await readDatabaseFileText(fileHandle);if(baseline.length)throw new Error('Файл с таким названием уже существует. Выберите другое название базы.')}const db=LubricaCore.Database.createEmpty(name);db.rules=clone(defaultRules);state=LubricaCore.State.activateDatabase(db,'new');selectedId=null;selectedRows.clear();scope="all";const session=bindDatabaseFile(fileHandle,baseline,dir),saved=fileHandle?await queueFileSave(session,{manual:true}):false;updateProjectName();renderAll();$$(`.main-view`).forEach(v=>v.classList.toggle("active",v.id==="structureView"));$$(`.rail-item`).forEach(b=>b.classList.toggle("active",b.dataset.view==="structureView"));window.LubricaStructure?.render?.();toast(saved?`Создана база ${fileHandle.name}`:'Новая база открыта. Для записи на диск используйте «Сохранить JSON».');return true}catch(err){if(err?.name==='AbortError')return false;toast(`Не удалось создать базу: ${err.message}`,"error");return false}}}],`<label>Название базы<input id="newDatabaseName" value="Новая база" autofocus></label><small class="field-help">В Chrome/Edge можно выбрать папку и сразу создать JSON. В других браузерах будет доступно обычное сохранение файла.</small>`);
   const db=window.LubricaCore?.State?.getDatabase?.();const hasData=window.LubricaCore?.State?.isDemo?.()===false;if(hasData)openAction("Создать новую базу?","Текущая база будет заменена в приложении. Сохраните её при необходимости.",[{label:"Отмена",kind:"ghost"},{label:"Продолжить",kind:"danger",run:async()=>{if(await prepareDatabaseSwitch())proceed();return true}}]);else proceed();
 }
-async function openJsonPicker(){if(window.LubricaCore?.State?.isDemo?.()===false){if(!confirm('Открыть другую базу? Текущая рабочая база будет предварительно автосохранена.'))return;if(!(await prepareDatabaseSwitch()))return}try{if(window.showOpenFilePicker){const [h]=await window.showOpenFilePicker({multiple:false,types:[{description:'JSON база LUBRICA',accept:{'application/json':['.json']}}]});if(!h)return;const raw=await readDatabaseFileText(h);await openJsonSelected({name:h.name,text:async()=>raw},h);return}}catch(e){if(e?.name==='AbortError')return;console.warn(e)}const input=$("#jsonFileInput");if(!input)return;input.value="";input.click()}
-async function openJsonSelected(file,handle=null){
+async function openJsonPicker(){
+  const switching=window.LubricaCore?.State?.isDemo?.()===false,epoch=fileSessionEpoch;
+  if(switching&&!confirm('Открыть другую базу? Текущая рабочая база будет предварительно автосохранена.'))return;
+  // Open the picker while user activation still exists. Do not await the old session's disk/recovery writes first.
+  if(window.showOpenFilePicker){
+    let h;
+    try{[h]=await window.showOpenFilePicker({multiple:false,types:[{description:'JSON база LUBRICA',accept:{'application/json':['.json']}}]})}
+    catch(e){if(e?.name==='AbortError')return;console.warn(e)}
+    if(h){
+      try{
+        if(epoch!==fileSessionEpoch)return;
+        let granted=false;
+        try{granted=await fileWritePermission(h,{request:true})}catch(e){console.warn('JSON write permission unavailable',e)}
+        if(epoch!==fileSessionEpoch)return;
+        if(switching&&!(await prepareDatabaseSwitch()))return;
+        if(epoch!==fileSessionEpoch)return;
+        const raw=await readDatabaseFileText(h);if(epoch!==fileSessionEpoch)return;
+        await openJsonSelected({name:h.name,text:async()=>raw},h,{writeGranted:granted});
+      }catch(e){toast('Ошибка открытия JSON: '+(e.message||e),'error')}
+      return;
+    }
+  }
+  if(epoch!==fileSessionEpoch)return;
+  const input=$("#jsonFileInput");if(!input)return;input.value="";input.click();
+}
+async function openJsonSelected(file,handle=null,{writeGranted=true}={}){
   if(!file)return false;
   try{
-    const raw=await file.text();
+    const epoch=fileSessionEpoch,raw=await file.text();
+    if(epoch!==fileSessionEpoch)return false;
+    // The fallback HTML input has no write handle; preserve the old session before activating the selected database.
+    if(!handle&&window.LubricaCore?.State?.isDemo?.()===false&&!(await prepareDatabaseSwitch()))return false;
+    if(epoch!==fileSessionEpoch)return false;
     await handleFiles([{name:file.name,text:async()=>raw}]);
-    bindDatabaseFile(handle,handle?raw:null);
+    const session=bindDatabaseFile(handle,handle?raw:null);
+    if(session&&!writeGranted)await pauseFileAutosave(session,permissionRequired());
+    if(session&&session!==activeFileSession)return false;
     updateProjectName();window.LubricaStructure?.render?.();
-    toast(handle?"JSON-база открыта · автосохранение в файл включено":"JSON-база открыта · изменения сохраняются локально; «Сохранить JSON» выберет файл");
+    toast(handle?(writeGranted?'JSON-база открыта · автосохранение в файл включено':'JSON-база открыта без разрешения на запись. Нажмите «Сохранить JSON» для разрешения.'):'JSON-база открыта · изменения сохраняются локально; «Сохранить JSON» выберет файл',handle&&!writeGranted?'warn':undefined);
     return true;
   }catch(err){toast(`Ошибка открытия JSON: ${err.message}`,"error");return false}
 }
-async function exportJson(){
+async function exportJson(options={}){
   if(window.LubricaCore?.State?.isDemo?.()!==false){toast('Сначала создайте новую рабочую базу или откройте JSON','warn');return}
   const current=window.LubricaCore?.State?.getDatabase?.();if(!current){toast('Рабочая база недоступна','error');return}
+  const old=activeFileSession,asCopy=options?.asCopy===true;
+  if(old&&!asCopy&&(!old.paused||old.pauseReason==='permission')){
+    let granted=false;
+    try{granted=await fileWritePermission(old.handle,{request:true})}catch(e){console.warn('JSON write permission unavailable',e)}
+    if(old!==activeFileSession)return;
+    if(old.paused&&old.pauseReason!=='permission'){toast('Запись остановлена. Нажмите «Сохранить JSON» и выберите новый файл.','warn');return}
+    if(!granted){
+      await pauseFileAutosave(old,permissionRequired());
+      if(old!==activeFileSession||!old.paused||old.pauseReason!=='permission')return;
+      // A new button press provides fresh activation for the Save As picker.
+      if(typeof openAction==='function')openAction('Нет разрешения на запись','Изменения остаются в рабочей сессии. Разрешите запись в текущий файл при следующем сохранении или сохраните отдельную копию.',[{label:'Отмена',kind:'ghost'},{label:'Сохранить копию JSON',kind:'primary',run:()=>exportJson({asCopy:true})}]);
+      else toast('Нет разрешения на запись JSON. Разрешите запись или сохраните копию.','warn');
+      return;
+    }
+    if(old.paused){old.paused=false;old.pauseReason='';old.pauseSequence++;old.reported=false}
+    const ok=await queueFileSave(old,{manual:true});
+    if(ok)toast('База сохранена: '+old.handle.name);
+    else if(old===activeFileSession)toast(old.pauseReason==='permission'?'Разрешите запись через «Сохранить JSON».':'Запись остановлена. Нажмите «Сохранить JSON» повторно и выберите новый файл.','warn');
+    return;
+  }
   const report=window.LubricaCore?.DatabaseSafety?.inspect?.(current);if(report&&!report.ok){toast('Сохранение остановлено: '+report.issues.join(' '),'error');return}
-  const old=activeFileSession;
-  if(old&&!old.paused){const ok=await queueFileSave(old,{manual:true});if(ok)toast('База сохранена: '+old.handle.name);else if(old===activeFileSession)toast('Запись остановлена. Нажмите «Сохранить JSON» повторно и выберите новый файл.','warn');return}
-  const epoch=fileSessionEpoch,copyName=old?.paused?backupFileName(current):safeDbFileName(preferredDatabaseName(current));
+  const epoch=fileSessionEpoch,copyName=(old?.paused||asCopy)?backupFileName(current):safeDbFileName(preferredDatabaseName(current));
   try{
     if(window.showSaveFilePicker){
       const handle=await window.showSaveFilePicker({suggestedName:copyName,types:[{description:'JSON база LUBRICA',accept:{'application/json':['.json']}}]});
       if(!handle||epoch!==fileSessionEpoch)return;
-      if(old?.paused&&await sameFile(handle,old.handle)){toast('Выберите другой JSON-файл, чтобы сохранить обе версии базы.','warn');return}
+      if(old&&(old.paused||asCopy)&&await sameFile(handle,old.handle)){toast('Выберите другой JSON-файл, чтобы сохранить обе версии базы.','warn');return}
       const baseline=await readDatabaseFileText(handle);
       if(epoch!==fileSessionEpoch)return;
       const session=bindDatabaseFile(handle,baseline);if(await queueFileSave(session,{manual:true}))toast('База сохранена: '+handle.name);

@@ -1,6 +1,10 @@
 <!-- R8.2: 32/32 audit passed in CI f2a4155; Chromium passed. Full regression exposed native confirm and narrow PPR wording contract. Replaced native confirm with inline explicit confirmation; extended terminology audit only for the actual line PPR label. Full regression and ZIP passed ec32348; Chromium caught hidden attribute overridden by shared meta-card CSS. Scoped hidden rule added; browser test checks initial hidden state and cancellation. Check latest HEAD workflows before final acceptance. -->
 # LUBRICA — приёмка R8.2
 
+## R8.2 — разрешение записи JSON (01.12.2026)
+
+Исправление по полевому скриншоту Edge: чтение JSON не даёт разрешения записи. Запрос readwrite выполняется при открытии и при явном «Сохранить JSON», до тяжёлой обработки и очереди. Фоновая запись только проверяет разрешение. Отказ/отзыв разрешения — возобновляемая пауза, не конфликт содержимого. При повторном сохранении в тот же файл проверяется прежний baseline, при внешнем изменении — только отдельная копия. Пауза видна при обновлении интерфейса; при отказе отдельная кнопка сохранения копии. Очередь, проверка целостности и recovery сохранены. Заводской JSON не включён в сборку. Обязательна новая CI и ручная проверка Edge.
+
 ## R8.2 — геометрия подшипников
 
 Перед следующей сборкой учитывать [исправление геометрии корпусных подшипников](project/R82_BEARING_GEOMETRY_RU.md), включая отдельные d, D, B, C, B1 и диаметр вала. Предыдущий программный коммит `00ef170` прошёл [полную регрессию](https://github.com/shonentez-afk/LUBRICA/actions/runs/46572501130) и [Chromium](https://github.com/shonentez-afk/LUBRICA/actions/runs/46572501037). Дополнение SKF FY17TF/FY55TF/FYTB40TF требует повторной CI. Нормы и история не изменяются автоматически; заводские JSON не публикуются.

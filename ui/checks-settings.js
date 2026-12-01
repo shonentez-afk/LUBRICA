@@ -119,7 +119,7 @@ function updateProjectName(){
   const saveEl=$("#saveState");
   if(saveEl){
     if(isDemo)saveEl.textContent=core?.hasRecovery?.()?"○ Демо · есть автокопия рабочей базы":"○ Демонстрационная база";
-    else if(activeDatabaseFileHandle)saveEl.textContent=`● Автосохранение · ${activeDatabaseFileHandle.name}`;
+    else if(activeDatabaseFileHandle)saveEl.textContent=activeFileSession?.statusText||`● Автосохранение · ${activeDatabaseFileHandle.name}`;
     else saveEl.textContent="● Recovery-автосохранение включено";
   }
   const saveBtn=$("#saveJsonBtn");if(saveBtn)saveBtn.disabled=isDemo;
