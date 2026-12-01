@@ -142,6 +142,7 @@ echo '[JSON FILE SAVE SERIALIZATION]'; run_test node test/test_json_autosave_que
 echo '[R9.1 COMPLETE SOURCE INVENTORY]'; run_test node test/test_r9_plant_completion.js
 echo '[R9 BATCH CONSTRUCTOR TRANSACTION]'; run_test node test/test_r9_plant_batch.js
 echo '[R9 SECOND PASS OEM, ANALOGS, ROUTE BRIDGE]'; run_test node test/test_r9_pass2.js
+echo '[R9 THIRD PASS CLASSIFICATION, FAN, MOTOR, PROFILES]'; run_test node test/test_r9_pass3.js
 if [ "$failures" -ne 0 ]; then
   printf 'REGRESSION FAILED: %s test commands failed\n' "$failures" >&2
   exit 1

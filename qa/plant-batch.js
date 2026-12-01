@@ -21,6 +21,14 @@ const PASSIVE=[
  ['PASSIVE_SEAL',/^(?:прокладка|кольцо)\s+(?:резинов|паронитов|уплотнительн|тефлонов|фторопластов|стопорн)/u,'Прокладка, уплотнение или стопорное кольцо — конструктивная позиция.'],
  ['DRIVE_ELECTRONICS',/^преобразователь\s+(?:частот|частоты|напряжения|сигнала)/u,'Электронный преобразователь не является самостоятельным смазываемым местом.'],
  ['STATIC_PIPE',/^(?:труба|трубка)\s+(?:стальн|нержавеющ|медн|полиамидн|пневматическ)/u,'Пассивный трубопровод — часть системы, обслуживаемые агрегаты учитываются отдельно.'],
+ ['STATIC_FIXING',/^(?:скоба\s+монтажн|штифт\s+стопорн|пластина\s+фиксирующ|рамка\s+фильтра|лапа\s+монтажн|замок\s+для\s+цепи)/u,'Крепление или элемент сборки: не самостоятельная точка; обслуживаемая пара учитывается отдельно.'],
+ ['CUTTING_TOOL',/^(?:пила\s+(?:дисковая|ленточная)\s+(?:тип|classic|\d)|нож\s+(?:гильотины|hss|встречный)|нож\s+\d)(?:\s|$)/u,'Режущий инструмент: не отдельная точка смазки; привод и опоры станка учитываются отдельно.'],
+ ['STATIC_MOUNT',/^(?:фланец\s+монтажн|плита\s+(?:монтажн|для\s+блочного\s+монтажа)|крышка\s+торцевая|держатель\s+(?:углового\s+)?ножа)/u,'Монтажная деталь или торцевая крышка — часть конструкции.'],
+ ['FABRIC_COMPENSATOR',/^компенсатор\s+(?:тканев|резиновый\s+фланцевый)/u,'Гибкий компенсатор трубопровода: не самостоятельная точка.'],
+ ['FIXING_RING',/^кольцо\s+(?:фиксирующ|or\/nbr|o-ring)/u,'Фиксирующее или уплотнительное кольцо — часть сборки.'],
+ ['CHAIN_SPROCKET',/^звезда\s+цепная(?:\s|$)/u,'Звёздочка учитывается в составе цепной передачи; смазка цепи и опор проверяется отдельно.'],
+ ['PASSIVE_CONTROL',/^(?:катушка\s+электромагнитная|магнит\s+позиционный|тэн|стеклоткань)(?:\s|$)/u,'Электрическая или неподвижная технологическая деталь — конструктивный контекст.'],
+ ['PASSIVE_INSTRUMENT',/^(?:манометр|реле\s+давления|глушитель|ресивер\s+воздушный)(?:\s|$)/u,'Пассивная контурная позиция: не отдельная смазываемая опора.'],
  ['ELECTRIC',/^(?:датчик|выключатель|потенциометр|электромагнитная\s+катушка|кабель|штекер)(?:\s|$)/u,'Пассивная измерительная или электрическая позиция; механические узлы обслуживаются отдельно.']
 ];
 function contextRule(c){
@@ -31,10 +39,22 @@ function contextRule(c){
 }
 function classifyHint(c){
  if((c.candidateState||'unclassified')!=='unclassified')return null;
+ const native=global.LubricaClassifier?.classifyComponentText?.(c.name,c.componentType);if(native?.state==='excluded'&&native.confidence===1)return null;
  const r=contextRule(c);if(r)return {...c,candidateState:'review',candidateKind:'equipment_context',candidateCategory:null,candidateEquipmentType:null,candidateLabel:'Конструктивный контекст',candidateReason:r.reason,r9Rule:r.id};
  const n=norm(c.name);
  if(/^(?:ролик|роликоопора)(?:\s|$)/u.test(n))return {...c,candidateState:'review',candidateKind:'equipment_template',candidateEquipmentType:'roller',candidateCategory:null,candidateLabel:'Ролик / опора',candidateReason:'Проверить обслуживаемость и фактические подшипники ролика; количество опор не выводится из строки ТМЦ.'};
- if(/^(?:пневмоцилиндр|гидроцилиндр|клапан|распределитель|демпфер|дроссель)(?:\s|$)/u.test(n))return {...c,candidateState:'review',candidateKind:'review',candidateCategory:null,candidateEquipmentType:null,candidateLabel:'Проверить OEM / конструкцию',candidateReason:'Не считать отдельной точкой без подтверждённой внешней смазки или обслуживаемого шарнира.'};
+ const hint=(label,reason,category=null)=>({...c,candidateState:'review',candidateKind:category?'point':'review',candidateCategory:category,candidateEquipmentType:null,candidateLabel:label,candidateReason:reason});
+ if(/^(?:пневмоцилиндр|гидроцилиндр|привод\s+пневматический)(?:\s|$)/u.test(n))return hint('Цилиндр / привод','Уточнить OEM (сухая работа или подача масла); отдельно проверить фактические шарниры крепления, не смазывать шток по умолчанию.');
+ if(/^(?:клапан|распределитель|дроссель|регулятор|маслораспылитель|фильтр|фильтр-регулятор|блок\s+подготовки\s+воздуха)(?:\s|$)/u.test(n))return hint('Арматура / контур','Уточнить назначение контура, требование OEM к смазке; не считать масло в системе отдельной дозой на арматуру.');
+ if(/^(?:головка\s+вилочн|головка\s+вилкообразн|головка\s+шарнирн)/u.test(n))return hint('Шарнирное соединение','Проверить палец, материал пары, обслуживаемость и наличие канала подачи.','joint');
+ if(/^(?:винт\s+ходовой|винт\s+с\s+трапецеидальной\s+резьбой)/u.test(n))return hint('Ходовой винт','Уточнить конструкцию гайки, подачу, рабочий ход и OEM-норму; не считать ШВП без подтверждения.','screw');
+ if(/^(?:заслонка|натяжитель|зажим|демпфер|амортизатор|компенсатор|опора|стойка|головка|колесо|шнек|привод|шкив|щетка)(?:\s|$)/u.test(n))return hint('Механический узел','Проверить физические подвижные соединения, маркировку опор и доступ к смазке; количество мест не выводить из строки ТМЦ.');
+ if(/^(?:фланец|кольцо|фитинг|штуцер|трубка|труба|соединение|соединитель|форсунка|диск|обруч|плита|крышка|держатель|скребок|подложка|ламель|лоток|рукав|теплообменник|горелка)(?:\s|$)/u.test(n))return hint('Деталь / часть системы','Проверить, является ли позиция пассивной деталью или частью обслуживаемого узла. Не создавать отдельную точку по одному наименованию.');
+ if(/^рейка\s+зубчатая/u.test(n))return hint('Зубчатая передача','Уточнить открытую пару зубьев, материал, дозу и реальный способ смазки.','open_gear');
+ if(/^цапфа\s+поворотная/u.test(n))return hint('Поворотная цапфа','Проверить обслуживаемый шарнир, материал пары и канал подачи.','joint');
+ if(/^лубрикатор(?:\s|$)/u.test(n))return hint('Система подачи смазки','Уточнить модель, ёмкость, число подключённых физических точек и цикл подачи; не дублировать обслуживаемые точки.');
+ if(/^(?:рельс|каретка)(?:\s|$)/u.test(n))return hint('Линейный механизм','Уточнить пару трения, количество обслуживаемых кареток, способ подачи и OEM.','guide');
+ if(/^серводвигатель(?:\s|$)/u.test(n))return {...hint('Серводвигатель','Проверить точное исполнение двигателя, сервисные места DE/NDE и инструкцию производителя.'),candidateEquipmentType:'motor',candidateKind:'equipment_template'};
  return null;
 }
 function evidence(c){return {equipmentId:text(c.equipmentId),externalCode:text(c.externalCode),name:text(c.name),category:text(c.candidateCategory)}}
@@ -89,8 +109,19 @@ function gearboxInspection(p){
  if(!source||!hours&&!months)return null;
  return {hours,months,intervalSource:source,rule:hours&&months?'whichever_first':hours?'hours':'calendar'};
 }
+function motorValues(p,t,d){
+ const m=p.motorService,mc=d&&global.LubricaMotorUI?.motorContext?.(p,d),r=m?.result;
+ if(!mc||t.activityType!=='regrease'||t.obsoleteByMotorPolicy||t.obsoleteByBearingPolicy||m?.policy!=='RELUBE'||m.nippleConfirmed!==true||!r||!['DE','NDE'].includes(text(p.positionLabel).toUpperCase())||!positive(r.doseG)||!positive(r.intervalHours))return {};
+ // Re-evaluate the exact point-local saved OEM inputs using the existing motor core.
+ const actual=global.LubricaMotorCalculator?.calculate?.({motorText:mc.text,rpm:m.rpm,powerKw:m.powerKw,nippleConfirmed:true,bearingType:m.bearingType,plateDoseG:m.plateDoseG,plateIntervalHours:m.plateIntervalHours,plateSource:m.plateSource,plateGrease:m.plateGrease});
+ if(actual?.policy!=='RELUBE'||num(actual.relube?.doseG)!==num(r.doseG)||num(actual.relube?.intervalHours)!==num(r.intervalHours)||actual.profile?.manufacturer!==m.manufacturer||actual.profile?.family!==m.family||!text(m.model)||text(actual.profile?.model)!==text(m.model)||text(actual.profile?.frame)!==text(m.frame))return {};
+ const source=text(r.source),id=text(r.sourceId),ref=text(m.plateSource);if(!source||!id&&!ref)return {};
+ return {quantity:num(r.doseG),unit:'г',quantitySource:source,hours:num(r.intervalHours),intervalSource:source,rule:'hours',sourceReference:ref||id};
+}
 function savedValues(p,t){
  const a=t.activityType,key=CALC_KEYS[p.category],c=p[key]?.calculation||{},r={};
+ if(c.activityType&&c.activityType!==a)return r;
+ if(p.fanLubrication&&(!p.fanLubrication.zoneMappingConfirmed||p.fanLubrication.evidenceStatus!=='CONFIRMED_USER'))return r;
  if(c.geometryReviewRequired||t.obsoleteByBearingPolicy||t.obsoleteByMotorPolicy||p.motorService)return r;
  const set=(v,u,s)=>{if(positive(v)&&text(s)){r.quantity=num(v);r.unit=u;r.quantitySource=text(s)}};
  const choose=(calc,approved)=>positive(calc)?calc:positive(approved)?approved:null;
@@ -138,7 +169,7 @@ function applyValues(t,v){
  // Existing working/approved norms and contradictory calculations are not replaced.
  if(positive(v.quantity)&&text(v.quantitySource)&&['г','кг','мл','л','см³','качков'].includes(v.unit)){
   const unitOK=blank(q.unit)||q.unit===v.unit||blank(q.calculated)&&blank(q.approved);
-  if(unitOK&&blank(q.approved)&&(blank(q.calculated)||num(q.calculated)===v.quantity)&&(blank(q.source)||text(q.source)===v.quantitySource)){
+  if(unitOK&&(blank(q.approved)||v.confirmedSaved===true&&num(q.approved)===v.quantity&&q.unit===v.unit)&&(blank(q.calculated)||num(q.calculated)===v.quantity)&&(blank(q.source)||text(q.source)===v.quantitySource)){
    for(const [k,val] of [['calculated',v.quantity],['unit',v.unit],['source',v.quantitySource]])if(blank(q[k])||k==='unit'&&q[k]!==val){q[k]=val;fields.push('quantity.'+k)}
   }
  }
@@ -191,7 +222,41 @@ function referenceFor(p,t,db){
  if(!positive(result?.value)||result.blocked||result.procedureOnly||!result.constructionReference)return null;
  return {quantity:num(result.value),unit:'г',quantitySource:sourceText(result.source)+' · '+sourceText(result.referenceSource)+' · справочная доза на существующую точку (не OEM установленного бренда)',rule:result.selectedRule};
 }
+function newNonBearingCalculation(p,t,position){
+ const x=position.profileInput;if(!x||x.activityType!==t.activityType)return null;
+ const supported={coupling:['regrease','grease_full_replacement'],ball_screw:['regrease'],linear_bearing:['regrease'],joint:['regrease'],bushing:['regrease'],guide:['regrease','lubricant_apply','lubrication_service']};
+ if(!supported[p.category]?.includes(t.activityType)||x.confirmed!==true||text(x.quantitySource).length<8||text(x.intervalSource).length<8||!x.input||typeof x.input!=='object')throw Error('Не подтверждены профильные параметры и источники '+p.category);
+ const key=CALC_KEYS[p.category],raw=x.input,allowed=['quantityMethod','oemTotalG','oemQtyPerNutG','nutCount','nutLengthMm','strokeMm','orientation','speedClass','contamination','greaseDensity','strokesPerNut','gunOutputGPerStroke','cavityVolumeCm3','fillRatio','couplingType','intervalHours','intervalDays','intervalMonths','machineCycles','unitCount','qtyPerUnitCm3','orientationRule','calendarMonthsMin','calendarMonthsMax','intervalSource','blockLengthMm','loadClass','vibration','pointCount','qtyPerPointG','strokesPerPoint'];
+ const z=Object.fromEntries(allowed.filter(k=>Object.hasOwn(raw,k)).map(k=>[k,raw[k]]));
+ if(Object.keys(raw).some(k=>!allowed.includes(k)))throw Error('Неизвестный параметр профильного расчёта');
+ const positiveCount=k=>Number.isInteger(Number(z[k]))&&Number(z[k])>0;
+ let calc,result,profile;
+ if(p.category==='coupling'){
+  if(!['oem_total','cavity'].includes(z.quantityMethod)||!['gear','chain','grid','other'].includes(z.couplingType)||z.quantityMethod==='cavity'&&x.cavityConfirmed!==true)throw Error('Муфта: подтвердите обслуживаемый тип и OEM-норму/полость');
+  calc=global.LubricaCouplingCalculator;profile='8.6';
+ }else if(p.category==='ball_screw'){
+  if(!['oem_per_nut','oem_total','gun_strokes'].includes(z.quantityMethod)||z.quantityMethod!=='oem_total'&&(!positiveCount('nutCount')||x.serviceUnitCountConfirmed!==true))throw Error('ШВП: подтвердите фактическое количество гаек или общую OEM-норму');
+  calc=global.LubricaBallScrewCalculator;profile='8.7';
+ }else if(p.category==='linear_bearing'){
+  if(!positiveCount('unitCount')||x.serviceUnitCountConfirmed!==true||!['horizontal','vertical','side','rail_up'].includes(z.orientation)||!['none','hiwin_50'].includes(z.orientationRule)||z.orientationRule==='hiwin_50'&&x.orientationRuleConfirmed!==true||z.intervalSource!=='oem')throw Error('Линейный узел: подтвердите число кареток, ориентацию и точный OEM-интервал');
+  calc=global.LubricaLinearBearingCalculator;profile='8.3';
+ }else{
+  if(!['oem_total','per_point_g','gun_strokes'].includes(z.quantityMethod)||z.quantityMethod!=='oem_total'&&(!positiveCount('pointCount')||z.pointCount!==1&&Number(z.pointCount)!==1))throw Error('Одна физическая точка: укажите дозу на неё, не умножайте количество точек повторно');
+  calc=global.LubricaGreasePointCalculator;profile='8.7';
+ }
+ if(!calc?.calculate)throw Error('Штатный профильный калькулятор не загружен');
+ result=calc.calculate(z);
+ const interval=result.interval||{},qty=result.quantity||{},rel=result.relube||{},lin=p.category==='linear_bearing';
+ if(lin?(!positive(rel.volumeCm3)||!positive(interval.calendarMonthsMin)||!positive(interval.calendarMonthsMax)||num(interval.calendarMonthsMin)>num(interval.calendarMonthsMax)):(!positive(qty.massG)||![interval.hours,interval.days,interval.months,interval.machineCycles].some(positive)))throw Error('Штатный расчёт не дал подтверждённую дозу и интервал');
+ const fields=lin?{calculatedRelubeCm3:rel.volumeCm3,calculatedRelubeG:rel.massG,relubeSource:text(x.quantitySource),approvedIntervalSource:text(x.intervalSource)}:{calculatedMassG:qty.massG,calculatedVolumeCm3:qty.volumeCm3??qty.greaseVolumeCm3??null,quantitySource:text(x.quantitySource)};
+ const record={calculationVersion:profile,...z,...fields,activityType:t.activityType,calculatedInterval:interval,intervalSource:text(x.intervalSource),warnings:arr(result.warnings),calculatedAt:new Date().toISOString(),r9InputSource:text(x.quantitySource)+' · '+text(x.intervalSource)};
+ if(lin)record.intervalSource=z.intervalSource;
+ const old=p[key]?.calculation;if(old&&Object.keys(old).length){const comparable=v=>{const c=clone(v);delete c.calculatedAt;return c};if(!eq(comparable(old),comparable(record)))throw Error('Существующий профиль расчёта защищён; откройте штатную карточку');}
+ else p[key]={...(p[key]||{}),calculation:record};
+ return savedValues(p,t);
+}
 function newPointCalculation(p,t,position){
+ if(position.profileInput&&position.profileInput.activityType===t.activityType)return newNonBearingCalculation(p,t,position);
  // Explicit user-confirmed input to existing bearing engine only for ordinary direct bearings.
  const x=position.bearingInput;if(!x||p.category!=='bearing'||t.activityType!=='regrease')return null;
  const b=p.bearing||{},m=text(b.actualDesignation||b.effectiveDesignation),record=global.LubricaBearings.lookup(m).record;
@@ -251,6 +316,78 @@ function prepareConstructors(d,options,audit,allow,changes){
   changes.push({kind:'constructor',id,name:e.name,detail:kind+' · подтверждённых точек '+newPoints.length});
  }
  return d;
+}
+
+// A physical fan port is the service point, never the number of bearings in a block.
+function prepareFans(d,options,audit,allow,changes){
+ const list=options.fans??[];if(!Array.isArray(list))throw Error('Реестр вентиляторов должен быть массивом.');
+ const selected=list.filter(x=>x?.confirmed===true);if(selected.length>100)throw Error('Не более 100 схем вентиляторов за пакет.');
+ if(!selected.length)return d;
+ const A=global.LubricaFanBearingArrangement,F=global.LubricaCandidateFinalizer;if(!A||!F)throw Error('Не загружен штатный конструктор вентилятора');
+ const equipment=byId(d.equipment),rows=new Map(audit.rows.map(r=>[r.source+':'+r.id,r])),seen=new Set();
+ for(const x of selected){
+  const id=text(x.equipmentId),e=equipment.get(id),row=rows.get('equipment:'+id);
+  if(!e||!row||seen.has(id)||allow.equipment.has(id)||!eq(x.identity,equipmentIdentity(e))||!scopeOf(d,{equipmentId:id})||options.lineId&&options.lineId!==e.lineId||options.areaId&&options.areaId!==e.areaId||['out_of_scope','conflict','retired'].includes(row.status))throw Error(id+': изменена идентичность или охват вентилятора');
+  seen.add(id);
+  if(!['fan','fan_unit'].includes(e.maintenanceEquipmentType||e.equipmentType)&&!/вентилятор|дымосос/i.test(e.name))throw Error(id+': объект не распознан как вентилятор');
+  const descendants=new Set([id]);let added=true;while(added){added=false;for(const child of d.equipment)if(descendants.has(child.parentEquipmentId)&&!descendants.has(child.id)){descendants.add(child.id);added=true}}
+  if(e.fanBearingArrangement||arr(e.maintenanceCreatedPointIds).length||d.lubricationPoints.some(p=>descendants.has(p.equipmentId)))throw Error(id+': существующая схема требует штатного редактирования');
+  const asset=A.identifyAssets(d,e),fan=asset.fanCandidates.find(c=>c.id===x.fanAssetId),motor=asset.motorCandidates.find(c=>c.id===x.motorAssetId);
+  const assetOK=c=>{const r=c&&rows.get('component:'+c.id);return !!r&&!['conflict','out_of_scope','retired','linked','linked_review','decided'].includes(r.status)&&!r.pointIds.length&&!c.engineeringDecision&&!allow.components.has(c.id)};
+  if(!fan||!assetOK(fan)||!eq(x.fanIdentity,evidence(fan))||x.motorAssetId&&(!motor||!eq(x.motorIdentity,evidence(motor))))throw Error(id+': не подтверждены фактические Fan/Motor Asset');
+  const reason=text(x.reason),ref=text(x.sourceReference),drive=text(x.driveType),direct=drive==='DIRECT_MOTOR_SHAFT';
+  if(x.physicalConfirmed!==true||reason.length<8||ref.length<8||!['DIRECT_MOTOR_SHAFT','COUPLING_DRIVE','BELT_DRIVE','GEAR_DRIVE','OTHER'].includes(drive))throw Error(id+': подтвердите фактическую конструкцию и источник');
+  if(direct&&(!motor||x.directOnMotorShaft!==true||arr(x.housings).length))throw Error(id+': прямой привод требует подтверждённого двигателя и отсутствия отдельных опор');
+  const type=direct?'NO_SEPARATE_FAN_BEARINGS':text(x.bearingArrangementType),count=direct?0:type==='TWO_SEPARATE_SUPPORTS'?2:type==='MULTI_BEARING_BLOCK'?1:-1;
+  if(!Array.isArray(x.housings)||count<0||x.housings.length!==count)throw Error(id+': подтвердите полную схему корпусов');
+  const portMap=new Map(),positions=new Set(),housings=x.housings.map((h,i)=>{
+   const hid='H'+(i+1),raw=text(h.rawMarking),family=A.normalizeFamily(raw),n=Number(h.lubricationPortCount),fixed=A.defaultPortCount(family),pos=count===1?'NOT_APPLICABLE':text(h.position),custom=text(h.customPosition);
+   if(!raw||family==='UNKNOWN'||h.family!==family||!Number.isInteger(n)||n<1||n>20||fixed!=null&&fixed!==n||count===2&&(!A.POSITION_LABELS[pos]||pos==='UNKNOWN'||pos==='CUSTOM'&&!custom||positions.has(pos==='CUSTOM'?norm(custom):pos)))throw Error(id+': не подтверждены корпус, тип, положение или число маслёнок '+hid);
+   positions.add(pos==='CUSTOM'?norm(custom):pos);
+   const marks=arr(h.internalBearings).map(text),zs=arr(h.lubricationZones);if(!marks.length||marks.some(m=>!m)||zs.length!==n)throw Error(id+': не подтверждены подшипники и зоны '+hid);
+   const seenPorts=new Set(),all=[];
+   const zones=zs.map(z=>{const pi=Number(z.portIndex),feed=text(z.feedMethod),ms=arr(z.internalBearings).map(text);if(!Number.isInteger(pi)||pi<1||pi>n||seenPorts.has(pi)||z.serviceAccessConfirmed!==true||!feed||!ms.length||ms.some(m=>!m)||text(z.sourceReference||ref).length<8)throw Error(id+': не подтверждён канал/зона '+hid);seenPorts.add(pi);all.push(...ms.map(norm));portMap.set(hid+':'+pi,z);return{id:hid+':ZONE:'+pi,portIndex:pi,internalBearings:ms,evidenceStatus:'CONFIRMED_USER'}}).sort((a,b)=>a.portIndex-b.portIndex);
+   if(!eq(marks.map(norm).sort(),all.sort()))throw Error(id+': зоны не соответствуют фактическому составу корпуса '+hid);
+   return{id:hid,family,rawMarking:raw,position:pos,customPosition:custom,lubricationPortCount:n,internalBearings:marks,lubricationZones:zones,evidenceStatus:'CONFIRMED_USER'};
+  });
+  const arrangement={id:'FANARR-'+id,version:'1.0',fanPositionEquipmentId:id,fanAssetComponentId:fan.id,motorAssetComponentId:motor?.id||null,fanRawDesignation:fan.name,motorRawDesignation:motor?.name||'',driveType:drive,directOnMotorShaft:direct,bearingArrangementType:type,housings,evidenceStatus:'CONFIRMED_USER',sourceReference:ref,updatedAt:new Date().toISOString()};
+  arrangement.readiness=A.readiness(arrangement);if(!direct&&arrangement.readiness.code!=='OEM_METHOD_UNRESOLVED'||direct&&arrangement.readiness.code!=='NO_SEPARATE_FAN_BEARINGS')throw Error(id+': штатный конструктор не подтвердил схему');
+  const old={};for(const k of ['nodes','lubricationPoints','tasks'])old[k]=new Set(d[k].map(v=>v.id));
+  const specs=A.buildPortSpecs(arrangement);if(specs.length!==portMap.size)throw Error(id+': число точек не соответствует маслёнкам');
+  F.applyFanArrangement(d,e,specs,arrangement);allow.equipment.add(id);allow.components.add(fan.id);
+  for(const k of ['nodes','lubricationPoints','tasks'])for(const v of d[k])if(!old[k].has(v.id))allow[k].add(v.id);
+  const ps=d.lubricationPoints.filter(p=>!old.lubricationPoints.has(p.id));if(ps.length!==specs.length)throw Error(id+': неожиданный состав точек вентилятора');
+  for(const p of ps){const z=portMap.get(p.fanLubrication?.housingId+':'+p.fanLubrication?.portIndex);if(!z)throw Error(id+': не сопоставлена зона смазки');p.feedMethod=text(z.feedMethod);p.location=p.name;p.engineeringSources={...(p.engineeringSources||{}),physical:{reference:text(z.sourceReference||ref),serviceAccessConfirmed:true,reason}};
+   changes.push({kind:'point',id:p.id,name:p.name,detail:'Подтверждённая зона вентилятора'});
+   for(const t of d.tasks.filter(t=>t.lubricationPointId===p.id&&!old.tasks.has(t.id))){applyConfirmedNorm(t,z.norms?.[t.activityType],d);changes.push({kind:'task_new',id:t.id,name:t.operation,detail:'На проверке · '+p.name});}
+  }
+  changes.push({kind:'fan',id,name:e.name,detail:direct?'Прямой привод: отдельные опоры отсутствуют':'Подтверждённые места подачи: '+ps.length});
+ }
+ return d;
+}
+function profileIdentity(p){return {equipmentId:text(p.equipmentId),nodeId:text(p.nodeId),name:text(p.name),category:text(p.category),positionLabel:text(p.positionLabel),libraryEntryId:text(p.componentBinding?.actualLibraryEntryId||p.componentBinding?.libraryEntryId)}}
+function profileCompatible(t,v){
+ const q=t.quantity||{},s=t.schedule||{};
+ if([q.approved,q.calculated].some(x=>!blank(x)&&(!positive(v.quantity)||num(x)!==v.quantity||q.unit!==v.unit))||text(q.source)&&text(q.source)!==text(v.quantitySource)||text(s.source)&&text(s.source)!==text(v.intervalSource))return false;
+ const limits=[['Hours','runtime_hours',v.hours],['Days','days',v.days],['CalendarMonths','months',v.months],['MachineCycles','cycles',v.cycles]],defined=limits.filter(x=>positive(x[2]));
+ for(const [suffix,kind,value] of limits)for(const prefix of ['calculated','approved'])if(!blank(s[prefix+suffix])&&num(s[prefix+suffix])!==num(value))return false;
+ for(const [key,val] of [['calculatedCalendarMonthsMin',v.intervalRange?.[0]],['calculatedCalendarMonthsMax',v.intervalRange?.[1]]])if(!blank(s[key])&&num(s[key])!==num(val))return false;
+ if(!blank(s.rule)&&s.rule!=='unspecified'&&s.rule!==v.rule||s.strategy==='По состоянию')return false;
+ const legacy=text(s.legacyText||s.interval||t.interval||t.legacy?.interval);if(legacy){const r=global.LubricaRouteAutoGrouping?.parseText?.(legacy);if(defined.length!==1||v.intervalRange||!r||r.kind!==defined[0][1]||Number(r.value)!==defined[0][2])return false;}
+ return true;
+}
+function prepareProfiles(d,options,audit,allow,changes,protectedSet){
+ const list=options.profiles??[];if(!Array.isArray(list))throw Error('Реестр профильных расчётов должен быть массивом.');
+ const selected=list.filter(x=>x?.confirmed===true);if(selected.length>1000)throw Error('Не более 1000 профильных расчётов за пакет.');
+ const pts=byId(d.lubricationPoints),blocked=new Set(audit.rows.filter(r=>['conflict','out_of_scope'].includes(r.status)).flatMap(r=>r.pointIds)),seen=new Set();
+ for(const x of selected){const id=text(x.pointId),p=pts.get(id),e=p&&scopeOf(d,p),ts=d.tasks.filter(t=>t.lubricationPointId===id),t=ts.find(t=>t.activityType===x.profileInput?.activityType);
+  if(!p||!e||seen.has(id)||blocked.has(id)||protectedSet.points.has(id)||!eq(x.identity,profileIdentity(p))||options.lineId&&options.lineId!==e.lineId||options.areaId&&options.areaId!==e.areaId||!t||ts.filter(t=>t.activityType===x.profileInput?.activityType).length!==1||ts.some(terminal)||p.status!=='confirmed'&&p.engineeringSources?.physical?.serviceAccessConfirmed!==true||text(x.sourceReference).length<8||x.physicalConfirmed!==true)throw Error(id+': профильная точка не подтверждена, изменена или защищена');
+  seen.add(id);if(allow.lubricationPoints.has(id)||allow.tasks.has(t.id))throw Error(id+': профиль уже включён в пакет');
+  const old=clone(p),v=newNonBearingCalculation(p,t,x);if(!v)throw Error(id+': не определён профиль расчёта');
+  if(!profileCompatible(t,v))throw Error(id+': новый профиль противоречит существующей норме или периодичности');
+  const fields=applyValues(t,{...v,confirmedSaved:true});if(!recordEqual(old,p)){allow.lubricationPoints.add(id);changes.push({kind:'profile',id,name:p.name,detail:'Штатный профильный расчёт: '+p.category});}
+  if(fields.length){allow.tasks.add(t.id);changes.push({kind:'task_fill',id:t.id,name:p.name+' — '+t.operation,detail:fields.join(', '),quantity:t.quantity?.calculated,unit:t.quantity?.unit,interval:t.schedule?.legacyText||''});}
+ }
 }
 
 function prepareGearboxes(d,options,audit,allow,changes){
@@ -337,7 +474,7 @@ function preview(input,options={}){
  const sourceRows=new Map(audit.rows.filter(x=>x.source==='component').map(x=>[x.id,x]));
  const inScope=r=>(!options.lineId||r.lineId===options.lineId)&&(!options.areaId||r.areaId===options.areaId);
  const manifest=options.manifest==null?[]:options.manifest;if(!Array.isArray(manifest))throw Error('Реестр подтверждений должен быть массивом.');
- d=prepareConstructors(d,options,audit,allow,changes);d=prepareGearboxes(d,options,audit,allow,changes);
+ d=prepareConstructors(d,options,audit,allow,changes);d=prepareGearboxes(d,options,audit,allow,changes);d=prepareFans(d,options,audit,allow,changes);prepareProfiles(d,options,audit,allow,changes,protectedSet);
  const parts=byId(d.components),equipment=byId(d.equipment),pts=byId(d.lubricationPoints);
  const selected=manifest.filter(x=>x?.confirmed===true),selectedIds=new Set();if(selected.length>1000)throw Error('За один проход не более 1000 подтверждённых ТМЦ.');
  for(const item of selected){const id=text(item.componentId);if(!id||selectedIds.has(id))throw Error('Повторная или отсутствующая ТМЦ в реестре');selectedIds.add(id)}
@@ -345,6 +482,15 @@ function preview(input,options={}){
   const reason=rule.reason,sourceReference='R9.2 '+rule.id+' · исходное наименование: '+c.name;
   const p=E.preview(d,c.id,'context',{reason,sourceReference});if(!p.allowed){warnings.push(c.id+': '+p.errors.join('; '));continue}
   E.commit(d,c.id,'context',{reason,sourceReference});allow.components.add(c.id);changes.push({kind:'context',id:c.id,name:c.name,detail:reason});
+ }
+ if(options.classify===true)for(const c of d.components){
+  const row=sourceRows.get(c.id);if((c.candidateState||'unclassified')!=='unclassified'||c.engineeringDecision||c.lubricationDomainOverride==='REVIEW'||!row||!inScope(row)||allow.components.has(c.id)||selectedIds.has(c.id)||row.pointIds.length||!['clarify','constructor_review','point_review','context_proposal'].includes(row.status))continue;
+  const h=classifyHint(c)||global.LubricaClassifier.classifyComponent(clone(c));
+  if(!['review','candidate','equipment'].includes(h?.candidateState)||h.candidateKind==='equipment_context')continue;
+  // Classification is not a physical or engineering confirmation. Copy native fields only.
+  for(const k of ['candidateKind','candidateCategory','candidateEquipmentType','candidateEquipmentSubtype','candidateLabel','candidateReason','candidateConfidence','candidateTemplate'])if(Object.hasOwn(h,k))c[k]=h[k];
+  c.candidateState='review';c.candidateClassifiedAt=new Date().toISOString();allow.components.add(c.id);
+  changes.push({kind:'classification',id:c.id,name:c.name,detail:c.candidateReason});
  }
  for(const item of selected){
   const id=text(item.componentId),c=parts.get(id),row=sourceRows.get(id);if(!c||!row||!inScope(row)||allow.components.has(id)||!eq(item.identity,evidence(c)))throw Error(id+': идентичность или охват ТМЦ изменились; обновите реестр');
@@ -363,7 +509,7 @@ function preview(input,options={}){
    const key=text(p.positionId),location=text(p.location),name=text(p.name||location),method=text(p.feedMethod),ref=text(p.sourceReference||sourceReference);
    if(!/^[a-zA-Z0-9_-]{1,60}$/.test(key)||keys.has(key)||!location||places.has(norm(location))||!name||!method||p.serviceAccessConfirmed!==true||ref.length<8)throw Error(id+': место, доступ или идентификатор не подтверждены');
    if(d.lubricationPoints.some(x=>x.equipmentId===eqp.id&&[x.location,x.positionLabel,x.serviceLocationName,x.name].some(v=>norm(v)===norm(location))))throw Error(id+': физическое место уже существует: '+location);
-   const types=arr(p.activities).map(text);if(!types.length||new Set(types).size!==types.length||types.some(a=>!C.activityTypesByCategory[c.candidateCategory]?.includes(a)||a==='custom'))throw Error(id+': выберите допустимые операции');
+   const types=arr(p.activities).map(text);if(p.profileInput&&!types.includes(p.profileInput.activityType))throw Error(id+': профиль расчёта не соответствует выбранной операции');if(!types.length||new Set(types).size!==types.length||types.some(a=>!C.activityTypesByCategory[c.candidateCategory]?.includes(a)||a==='custom'))throw Error(id+': выберите допустимые операции');
    if(c.candidateCategory==='bearing'){
     const hit=global.LubricaBearings?.lookup?.(c.name);if(!hit?.record||hit.parsed?.recognized!==true)throw Error(id+': требуется точная маркировка подшипника в штатном мастере');
     const policy=global.LubricaBearingCalculator?.maintenancePolicy?.({designation:hit.record.designation,bearingType:hit.record.bearingType,d:hit.record.d,D:hit.record.D,B:hit.record.B});
@@ -386,10 +532,11 @@ function preview(input,options={}){
  if(options.fill===true){
   const blockedPoints=new Set(audit.rows.filter(r=>r.status==='conflict'||r.status==='out_of_scope').flatMap(r=>r.pointIds));
   for(const t of d.tasks){
-   if(protectedSet.tasks.has(t.id)||protectedSet.points.has(t.lubricationPointId)||terminal(t)||blockedPoints.has(t.lubricationPointId))continue;
-   const p=pts.get(t.lubricationPointId),e=p&&scopeOf(d,p);if(!e||!inScope({lineId:e.lineId,areaId:e.areaId})||p.category==='bearing'&&global.LubricaMotorUI?.motorContext?.(p,d))continue;
+   if(protectedSet.tasks.has(t.id)||protectedSet.points.has(t.lubricationPointId)||terminal(t)||blockedPoints.has(t.lubricationPointId)||allow.tasks.has(t.id))continue;
+   const p=pts.get(t.lubricationPointId),e=p&&scopeOf(d,p);if(!e||!inScope({lineId:e.lineId,areaId:e.areaId}))continue;
    if(!global.LubricaStructureContext.activityTypesByCategory[p.category]?.includes(t.activityType))continue;
-   const v=savedValues(p,t),fallback=blank(t.quantity?.calculated)&&blank(t.quantity?.approved)&&!positive(v.quantity)?referenceFor(p,t,d):null;
+   const motor=p.category==='bearing'&&global.LubricaMotorUI?.motorContext?.(p,d);if(motor&&!p.motorService)continue;
+   const v=motor?{...motorValues(p,t,d),confirmedSaved:true}:savedValues(p,t),fallback=blank(t.quantity?.calculated)&&blank(t.quantity?.approved)&&!positive(v.quantity)&&!motor?referenceFor(p,t,d):null;
    const fields=applyValues(t,{...fallback,...v,quantity:v.quantity??fallback?.quantity,unit:v.unit??fallback?.unit,quantitySource:v.quantitySource??fallback?.quantitySource});
    if(C.activityNeedsMaterial(t.activityType)&&blank(t.materialId)&&blank(t.materialName)&&p.targetMaterialId){const mat=d.materials.find(x=>x.id===p.targetMaterialId&&x.status==='active'&&x.approved===true);if(mat){t.materialMode='point_target';t.materialId=mat.id;t.materialName=mat.name;fields.push('materialId')}}
    if(fields.length){allow.tasks.add(t.id);changes.push({kind:'task_fill',id:t.id,name:p.name+' — '+t.operation,detail:fields.join(', '),quantity:t.quantity?.calculated??null,unit:t.quantity?.unit||'',interval:t.schedule?.legacyText||'',intervalHours:t.schedule?.calculatedHours??null,intervalMonths:t.schedule?.calculatedCalendarMonths??null,source:t.quantity?.source||t.schedule?.source||''})}
@@ -397,7 +544,7 @@ function preview(input,options={}){
  }
  prepareAnalogs(input,d,options,audit,allow,changes);
  const g=guard(input,d,allow);if(!g.ok)return{ok:false,errors:g.issues};
- const summary={context:changes.filter(x=>x.kind==='context').length,createdPoints:changes.filter(x=>x.kind==='point').length,createdTasks:changes.filter(x=>x.kind==='task_new').length,filledTasks:changes.filter(x=>x.kind==='task_fill').length,analogs:changes.filter(x=>x.kind==='analog').length,changes:changes.length};
+ const summary={fans:changes.filter(x=>x.kind==='fan').length,profiles:changes.filter(x=>x.kind==='profile').length,classification:changes.filter(x=>x.kind==='classification').length,context:changes.filter(x=>x.kind==='context').length,createdPoints:changes.filter(x=>x.kind==='point').length,createdTasks:changes.filter(x=>x.kind==='task_new').length,filledTasks:changes.filter(x=>x.kind==='task_fill').length,analogs:changes.filter(x=>x.kind==='analog').length,changes:changes.length};
  const report={ok:true,summary,changes,warnings,requiresConfirmation:true,createsApprovedTasks:false,changesRoutes:false};plans.set(report,{before,working:d,allow});return report;
  }catch(e){return{ok:false,errors:[text(e.message||e)]}}
 }
@@ -436,6 +583,11 @@ function analogTemplate(db,report,options={}){
  }
  return out;
 }
-global.LubricaPlantBatch=Object.freeze({contextRule,classifyHint,preview,apply,commit,canUndo,undo,template,savedValues,equipmentIdentity,analogIdentity,gearboxEntry,gearboxInspection,gearboxTemplate,analogTemplate});
+function fanTemplate(db,report,options={}){
+ const A=global.LubricaFanBearingArrangement,eqs=byId(db.equipment);if(!A)return [];
+ return arr(report.rows).filter(r=>r.source==='equipment'&&!r.pointIds.length&&!['conflict','out_of_scope','retired','decided'].includes(r.status)).flatMap(r=>{const e=eqs.get(r.id);if(!e||e.fanBearingArrangement||arr(e.maintenanceCreatedPointIds).length||!scopeOf(db,{equipmentId:e.id})||options.lineId&&options.lineId!==e.lineId||!['fan','fan_unit'].includes(e.maintenanceEquipmentType||e.equipmentType)&&!/вентилятор|дымосос/i.test(e.name))return[];const a=A.identifyAssets(db,e);if(a.fanCandidates.length!==1)return[];return[{equipmentId:e.id,identity:equipmentIdentity(e),fanAssetId:a.fan.id,fanIdentity:evidence(a.fan),motorAssetId:a.motorCandidates.length===1?a.motor.id:'',motorIdentity:a.motorCandidates.length===1?evidence(a.motor):null,confirmed:false,physicalConfirmed:false,driveType:'UNKNOWN',directOnMotorShaft:false,bearingArrangementType:'UNKNOWN',housings:[],reason:'',sourceReference:''}]});
+}
+function profileTemplate(db,report,options={}){const protectedSet=protectedIds(db),blocked=new Set(arr(report.rows).filter(r=>['conflict','out_of_scope'].includes(r.status)).flatMap(r=>r.pointIds));return arr(db.lubricationPoints).flatMap(p=>{const e=scopeOf(db,p),ts=arr(db.tasks).filter(t=>t.lubricationPointId===p.id);if(!e||options.lineId&&options.lineId!==e.lineId||protectedSet.points.has(p.id)||blocked.has(p.id)||!['coupling','ball_screw','linear_bearing','joint','bushing','guide'].includes(p.category)||Object.keys(p[CALC_KEYS[p.category]]?.calculation||{}).length||p.status!=='confirmed'&&p.engineeringSources?.physical?.serviceAccessConfirmed!==true||ts.some(terminal))return[];return ts.filter(t=>['regrease','grease_full_replacement','lubricant_apply','lubrication_service'].includes(t.activityType)).map(t=>({pointId:p.id,identity:profileIdentity(p),confirmed:false,physicalConfirmed:false,sourceReference:'',profileInput:{confirmed:false,activityType:t.activityType,quantitySource:'',intervalSource:'',input:{}}}))});}
+global.LubricaPlantBatch=Object.freeze({contextRule,classifyHint,preview,apply,commit,canUndo,undo,template,savedValues,equipmentIdentity,analogIdentity,gearboxEntry,gearboxInspection,gearboxTemplate,analogTemplate,motorValues,newNonBearingCalculation,fanTemplate,profileTemplate,profileIdentity});
 global.LubricaSystem?.registerModule?.('Plant Completion Batch R9','ok','Предпросмотр, нативные расчёты и транзакция');
 })(window);
