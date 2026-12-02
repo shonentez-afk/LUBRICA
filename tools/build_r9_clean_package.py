@@ -14,13 +14,13 @@ from urllib.parse import unquote, urlsplit
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "1.0.34.3"
-PREFIX = "LUBRICA_1_0_34_3_R9_2_RC1"
+VERSION = "1.0.34.4"
+PREFIX = "LUBRICA_1_0_34_4_R9_3_RC1"
 DIRS = set("assets bearings calculations checklist components conveyors core data export fans import js lubrication machines materials motors oscillating qa rotating routes structure ui vendor".split())
 TOP = {"index.html", "manifest.json", "Создать ярлык LUBRICA.bat"}
 JSON_FILES = {"manifest.json", "assets/guide/capture-manifest.json"}
 EXTS = {".js", ".css", ".png", ".ico", ".pdf", ".txt"}
-REQUIRED = {"index.html", "manifest.json", "data/demo-data.js", "core/database-schema.js", "core/database-session-ui.js", "core/storage.js", "core/state.js", "qa/plant-batch.js", "structure/recovery.js", "structure/recovery-ui.js", "qa/plant-special.js", "qa/plant-acceptance.js", "qa/plant-route-bridge.js", "routes/route-complex-cadence.js", "routes/route-engine.js", "routes/route-due.js", "routes/route-automation.js", "routes/route-workload.js", "routes/route-planning.js", "checklist/checklist-engine.js", "ui/user-guide.js", "assets/guide/capture-manifest.json"}
+REQUIRED = {"index.html", "manifest.json", "data/demo-data.js", "core/database-schema.js", "core/database-session-ui.js", "core/storage.js", "core/state.js", "qa/plant-batch.js", "structure/recovery.js", "structure/recovery-ui.js", "structure/special-recovery.js", "structure/special-recovery-ui.js", "qa/plant-special.js", "qa/plant-acceptance.js", "qa/plant-route-bridge.js", "routes/route-complex-cadence.js", "routes/route-engine.js", "routes/route-due.js", "routes/route-automation.js", "routes/route-workload.js", "routes/route-planning.js", "checklist/checklist-engine.js", "ui/user-guide.js", "assets/guide/capture-manifest.json"}
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
@@ -80,10 +80,11 @@ def build(output):
     if git("status", "--porcelain", "--untracked-files=no").strip():
         raise ValueError("Build from a clean Git checkout, not an edited working tree")
     files["R9_README.txt"] = (
-        "LUBRICA 1.0.34.3 RC1 — R9.2\n"
+        "LUBRICA 1.0.34.4 RC1 — R9.3\n"
         f"Source commit: {commit}\n"
         "Проверочный кандидат, не утверждённая производственная версия.\n"
         "Структура → Подготовить карту: подтвердите физические группы; для совместимых машин примените проверенные группы к аналогам.\n"
+        "Профильные агрегаты → Разобрать агрегаты: редукторы, вентиляторы и DE/NDE двигателей.\n"
         "Нормы и утверждение с аналога не копируются. Сохраните JSON после применения.\n"
         "Распакуйте архив полностью, откройте index.html в Microsoft Edge (file://).\n"
         "Учебная демобаза не является базой предприятия. Рабочий JSON в поставку не входит.\n"

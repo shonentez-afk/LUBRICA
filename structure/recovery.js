@@ -2,7 +2,9 @@
 'use strict';
 // R9.2: equipment-first, evidence-based expansion. Existing points, tasks and
 // imported identity fields are never replaced. Native finalizer creates work.
-const arr=v=>Array.isArray(v)?v:[],txt=v=>String(v??'').trim(),norm=v=>txt(v).toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' '),copy=v=>JSON.parse(JSON.stringify(v)),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),by=(a,id)=>arr(a).find(x=>x.id===id),plans=new WeakMap();
+const arr=v=>Array.isArray(v)?v:[],txt=v=>String(v??'').trim(),norm=v=>txt(v).toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' '),copy=v=>JSON.parse(JSON.stringify(v)),by=(a,id)=>arr(a).find(x=>x.id===id),plans=new WeakMap();
+// Preserve array order and exact JSON values, not insertion order of object keys.
+function same(a,b){if(a===b)return true;if(!a||!b||typeof a!==typeof b||typeof a!=='object'||Array.isArray(a)!==Array.isArray(b))return false;if(Array.isArray(a))return a.length===b.length&&a.every((v,i)=>same(v,b[i]));const keys=Object.keys(a);return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&same(a[k],b[k]));}
 const Core=()=>W.LubricaCore, family=e=>W.LubricaPointAcceleration.family(e);
 const canonical=v=>norm(v).replace(/\s+линия\s*№?\s*\d+\s*$/i,'').trim();
 const cleanMark=v=>canonical(v).replace(/^(узел\s+подшипниковый|подшипник|цепь\s+роликовая|цепь)\s+/,'').replace(/\s+/g,'').replace(/(\d{2})в(?=[-]?[123])/g,'$1b');
@@ -39,7 +41,8 @@ function scopeIds(d,scope={type:'project'},ix=indexes(d)){
 }
 function rowFor(d,e,ix){
  const f=family(e),ci=identity(e),parts=ix.parts.get(e.id)||[],ps=ix.points.get(e.id)||[],children=ix.children.get(e.id)||[],groups=arr(e.structureRecovery?.groups),ts=ps.flatMap(p=>ix.tasks.get(p.id)||[]),b=parts.filter(c=>category(c)==='bearing'&&!prohibited(c)),ch=parts.filter(c=>category(c)==='chain'&&!prohibited(c));
- const excludedFlag=excluded(d,e),container=ci.role==='group'||ci.role==='ancillary'||e.structureRole==='group'||e.isGroup===true||e.lubricationDomainStatus==='STRUCTURE_ONLY'||(children.length>0&&f==='conveyor'&&children.some(k=>identity(k).role==='machine'));
+ const fanAncillary=f==='fan'&&(W.LubricaClassifier.classifyEquipmentText(e.name,e.equipmentType,e).state==='excluded'||/^вентиляторы(?:\s|$)/i.test(txt(e.name)));
+ const excludedFlag=excluded(d,e)||fanAncillary,container=ci.role==='group'||ci.role==='ancillary'||e.structureRole==='group'||e.isGroup===true||e.lubricationDomainStatus==='STRUCTURE_ONLY'||(children.length>0&&f==='conveyor'&&children.some(k=>identity(k).role==='machine'));
  const special=['fan','saw_cut','oscillating','drive_unit','oil_station'].includes(f)||W.LubricaPP53736Arrangement?.isCorrugator?.(e)||W.LubricaClassifier.isConveyorAncillary?.(e)||/электродвигател|мотор-барабан|мотор-редуктор/i.test(e.name||'');
  const applicable=!excludedFlag&&!container&&!special&&(f==='conveyor'||f==='rotating'||f==='feeder'||f==='handling'||f==='shredder'||f==='cleaning');
  const questions=[];

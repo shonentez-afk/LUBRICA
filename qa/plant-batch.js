@@ -5,7 +5,10 @@ const arr=x=>Array.isArray(x)?x:[],text=x=>String(x??'').trim(),clone=x=>JSON.pa
 const norm=x=>text(x).toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ');
 const blank=x=>x==null||text(x)==='',positive=x=>!blank(x)&&Number.isFinite(Number(String(x).replace(',','.')))&&Number(String(x).replace(',','.'))>0;
 const num=x=>positive(x)?Number(String(x).replace(',','.')):null;
-const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b),byId=a=>new Map(arr(a).map(x=>[text(x.id),x]));
+// JSON object key order is not data; arrays remain ordered. This avoids false
+// guard failures when reconciliation moves actualLibraryEntryId in a binding.
+function eq(a,b){if(a===b)return true;if(!a||!b||typeof a!==typeof b||typeof a!=='object'||Array.isArray(a)!==Array.isArray(b))return false;if(Array.isArray(a))return a.length===b.length&&a.every((v,i)=>eq(v,b[i]));const keys=Object.keys(a);return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&eq(a[k],b[k]));}
+const byId=a=>new Map(arr(a).map(x=>[text(x.id),x]));
 const terminal=t=>!['review','draft'].includes(norm(t?.approvalStatus))||t?.verified===true||t?.obsoleteByBearingPolicy||t?.obsoleteByMotorPolicy||t?.routeIdentityConflict;
 const plans=new WeakMap();let undoRecord=null;
 // These rules mean structural context, NOT that the assembly never needs lubrication.
@@ -571,6 +574,42 @@ function preview(input,options={}){
  const report={ok:true,summary,changes,warnings,...(options.fill===true?{fillDiagnostics}:{}),requiresConfirmation:true,createsApprovedTasks:false,changesRoutes:false};plans.set(report,{before,working:d,allow});return report;
  }catch(e){return{ok:false,errors:[text(e.message||e)]}}
 }
+// Sequential native specialist transactions. Each request is an already confirmed
+// single asset. An unsuccessful asset must not leak its changes into the batch.
+function* specialSeriesSteps(input,requests){
+ try{
+  if(!Array.isArray(requests)||!requests.length||requests.length>12)throw Error('Выберите от 1 до 12 отдельных агрегатов.');
+  const before=JSON.stringify(input);let d=JSON.parse(before);
+  const allow={equipment:new Set(),components:new Set(),nodes:new Set(),lubricationPoints:new Set(),tasks:new Set()},changes=[],warnings=[],rows=[],owners=new Set();
+  const eqs=byId(d.equipment),parts=byId(d.components);let prepared=0,skipped=0;
+  for(const [i,req] of requests.entries()){
+   yield {done:i,total:requests.length};
+   const kind=text(req?.kind),item=req?.item,id=text(item?.componentId||item?.equipmentId),ownerId=kind==='fans'?id:parts.get(id)?.equipmentId,e=eqs.get(ownerId),label=text(e?.name||id);
+   try{
+    if(!['fans','gearboxes','motors'].includes(kind)||!e||!id||owners.has(ownerId)||item?.confirmed!==true)throw Error('Неоднозначный агрегат: отдельная машина должна проверяться только один раз за пакет.');
+    owners.add(ownerId);
+    if(req.lineId!==e.lineId||req.areaId!==e.areaId)throw Error('Изменилась принадлежность агрегата к выбранной области.');
+    const p=preview(d,{[kind]:[item],lineId:e.lineId,areaId:e.areaId});
+    if(!p.ok||!p.summary.changes)throw Error(p.errors?.join('; ')||'Нет допустимых изменений.');
+    const native=plans.get(p);if(!native)throw Error('Нет проверенной транзакции.');
+    const candidate=apply(d,p).database;
+    // Native guard also verifies all existing objects and route/history data.
+    const check=guard(d,candidate,native.allow);if(!check.ok)throw Error(check.issues.join('; '));
+    const ps=p.changes.filter(x=>x.kind==='point'),ids=new Set(ps.map(x=>x.id)),points=byId(candidate.lubricationPoints);
+    const detail=candidate.tasks.filter(t=>ids.has(t.lubricationPointId)).map(t=>({point:points.get(t.lubricationPointId)?.name||'',operation:t.operation,quantity:t.quantity?.calculated??null,unit:t.quantity?.unit||'',interval:t.schedule?.legacyText||[t.schedule?.calculatedHours&&t.schedule.calculatedHours+' ч',t.schedule?.calculatedCalendarMonths&&t.schedule.calculatedCalendarMonths+' мес.'].filter(Boolean).join(' / '),quantitySource:t.quantity?.source||'',intervalSource:t.schedule?.source||''}));
+    d=candidate;for(const k of Object.keys(allow))for(const v of native.allow[k])allow[k].add(v);
+    changes.push(...p.changes);warnings.push(...p.warnings);prepared++;
+    rows.push({id,ownerId,label,code:e.externalCode||e.id,status:'ready',points:p.summary.createdPoints,tasks:p.summary.createdTasks,detail,message:p.changes.filter(x=>['fan','motor','constructor'].includes(x.kind)).map(x=>x.detail).join('; ')});
+   }catch(err){skipped++;rows.push({id,ownerId,label,code:e?.externalCode||ownerId||id,status:'blocked',message:text(err.message||err)});}
+  }
+  const check=guard(input,d,allow);if(!check.ok)throw Error(check.issues.join('; '));
+  const summary={prepared,skipped,createdPoints:changes.filter(x=>x.kind==='point').length,createdTasks:changes.filter(x=>x.kind==='task_new').length,changes:changes.length};
+  const report={ok:true,summary,changes,warnings,rows,requiresConfirmation:true,createsApprovedTasks:false,changesRoutes:false};
+  if(prepared)plans.set(report,{before,working:d,allow});return report;
+ }catch(err){return{ok:false,errors:[text(err.message||err)]};}
+}
+function previewSpecialSeries(input,requests){const it=specialSeriesSteps(input,requests);let x;do{x=it.next();}while(!x.done);return x.value;}
+async function previewSpecialSeriesAsync(input,requests,onProgress){const it=specialSeriesSteps(input,requests);let x;do{x=it.next();if(!x.done){onProgress?.(x.value);await new Promise(r=>setTimeout(r,0));}}while(!x.done);return x.value;}
 function apply(input,report){const p=plans.get(report);if(!p||JSON.stringify(input)!==p.before)throw Error('База или предпросмотр изменились. Выполните анализ повторно.');const result=clone(p.working),g=guard(input,result,p.allow);if(!g.ok)throw Error(g.issues.join('; '));return{database:result,summary:report.summary};}
 function commit(report){
  const S=global.LubricaCore.State,p=plans.get(report);if(!p)throw Error('Предпросмотр недоступен');const input=S.getDatabase();apply(input,report);
@@ -611,6 +650,6 @@ function fanTemplate(db,report,options={}){
  return arr(report.rows).filter(r=>r.source==='equipment'&&!r.pointIds.length&&!['conflict','out_of_scope','retired','decided'].includes(r.status)).flatMap(r=>{const e=eqs.get(r.id);if(!e||e.fanBearingArrangement||arr(e.maintenanceCreatedPointIds).length||!scopeOf(db,{equipmentId:e.id})||options.lineId&&options.lineId!==e.lineId||!['fan','fan_unit'].includes(e.maintenanceEquipmentType||e.equipmentType)&&!/вентилятор|дымосос/i.test(e.name))return[];const a=A.identifyAssets(db,e);if(a.fanCandidates.length!==1)return[];return[{equipmentId:e.id,identity:equipmentIdentity(e),fanAssetId:a.fan.id,fanIdentity:evidence(a.fan),motorAssetId:a.motorCandidates.length===1?a.motor.id:'',motorIdentity:a.motorCandidates.length===1?evidence(a.motor):null,confirmed:false,physicalConfirmed:false,driveType:'UNKNOWN',directOnMotorShaft:false,bearingArrangementType:'UNKNOWN',housings:[],reason:'',sourceReference:''}]});
 }
 function profileTemplate(db,report,options={}){const protectedSet=protectedIds(db),blocked=new Set(arr(report.rows).filter(r=>['conflict','out_of_scope'].includes(r.status)).flatMap(r=>r.pointIds));return arr(db.lubricationPoints).flatMap(p=>{const e=scopeOf(db,p),ts=arr(db.tasks).filter(t=>t.lubricationPointId===p.id);if(!e||options.lineId&&options.lineId!==e.lineId||protectedSet.points.has(p.id)||blocked.has(p.id)||!['coupling','ball_screw','linear_bearing','joint','bushing','guide'].includes(p.category)||Object.keys(p[CALC_KEYS[p.category]]?.calculation||{}).length||p.status!=='confirmed'&&p.engineeringSources?.physical?.serviceAccessConfirmed!==true||ts.some(terminal))return[];return ts.filter(t=>['regrease','grease_full_replacement','lubricant_apply','lubrication_service'].includes(t.activityType)).map(t=>({pointId:p.id,identity:profileIdentity(p),confirmed:false,physicalConfirmed:false,sourceReference:'',profileInput:{confirmed:false,activityType:t.activityType,quantitySource:'',intervalSource:'',input:{}}}))});}
-global.LubricaPlantBatch=Object.freeze({contextRule,classifyHint,preview,apply,commit,canUndo,undo,template,savedValues,referenceFor,applyConfirmedNorm,equipmentIdentity,analogIdentity,gearboxEntry,gearboxInspection,gearboxTemplate,analogTemplate,motorValues,newNonBearingCalculation,fanTemplate,profileTemplate,profileIdentity});
+global.LubricaPlantBatch=Object.freeze({contextRule,classifyHint,preview,previewSpecialSeries,previewSpecialSeriesAsync,apply,commit,canUndo,undo,template,savedValues,referenceFor,applyConfirmedNorm,equipmentIdentity,analogIdentity,gearboxEntry,gearboxInspection,gearboxTemplate,analogTemplate,motorValues,newNonBearingCalculation,fanTemplate,profileTemplate,profileIdentity});
 global.LubricaSystem?.registerModule?.('Plant Completion Batch R9','ok','Предпросмотр, нативные расчёты и транзакция');
 })(window);

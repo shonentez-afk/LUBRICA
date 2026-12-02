@@ -248,3 +248,10 @@
 #structureRecoveryDialog .recovery-batch-row .recovery-check{margin:0 0 5px}
 #structureRecoveryDialog .recovery-batch-row details{padding:5px 0;font-size:12px}
 #structureRecoveryDialog [hidden]{display:none!important}
+
+/* Native specialist forms use the existing structure dialog. */
+#structureRecoveryDialog .special-recovery-housing{border:1px solid var(--line);border-radius:8px;padding:10px;margin:9px 0;min-width:0}
+#structureRecoveryDialog .special-recovery-zone{border-top:1px solid var(--line);padding:8px 0}
+#structureRecoveryDialog .special-recovery-housing label{min-width:0}
+#structureRecoveryDialog .special-recovery-housing input,#structureRecoveryDialog .special-recovery-housing select{max-width:100%;min-width:0}
+.special-recovery-entry p{margin:5px 0 8px}
