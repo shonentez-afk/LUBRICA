@@ -59,6 +59,7 @@ function classifyHint(c){
  if(/^(?:фланец|кольцо|фитинг|штуцер|трубка|труба|соединение|соединитель|форсунка|диск|обруч|плита|крышка|держатель|скребок|подложка|ламель|лоток|рукав|теплообменник|горелка)(?:\s|$)/u.test(n))return hint('Деталь / часть системы','Проверить, является ли позиция пассивной деталью или частью обслуживаемого узла. Не создавать отдельную точку по одному наименованию.');
  if(/^рейка\s+зубчатая/u.test(n))return hint('Зубчатая передача','Уточнить открытую пару зубьев, материал, дозу и реальный способ смазки.','open_gear');
  if(/^цапфа\s+поворотная/u.test(n))return hint('Поворотная цапфа','Проверить обслуживаемый шарнир, материал пары и канал подачи.','joint');
+ if(global.LubricaAutomaticLubricator?.isLagd(c.name))return hint('Одноточечный лубрикатор SKF LAGD','Уточнить фактическую точку подачи, точное исполнение, смазку и настройку. Использовать отдельный профиль.','automatic_lubricator');
  if(/^лубрикатор(?:\s|$)/u.test(n))return hint('Система подачи смазки','Уточнить модель, ёмкость, число подключённых физических точек и цикл подачи; не дублировать обслуживаемые точки.');
  if(/^(?:рельс|каретка)(?:\s|$)/u.test(n))return hint('Линейный механизм','Уточнить пару трения, количество обслуживаемых кареток, способ подачи и OEM.','guide');
  if(/^шарик\s*винтовая\s+пара/u.test(n))return hint('Шарико-винтовая пара','Уточнить модель, число гаек, фактическое место подачи и OEM-норму.','ball_screw');
@@ -493,16 +494,18 @@ function preview(input,options={}){
  const manifest=options.manifest==null?[]:options.manifest;if(!Array.isArray(manifest))throw Error('Реестр подтверждений должен быть массивом.');
  d=prepareConstructors(d,options,audit,allow,changes);d=prepareGearboxes(d,options,audit,allow,changes);d=prepareFans(d,options,audit,allow,changes);prepareProfiles(d,options,audit,allow,changes,protectedSet);
  if(['motors','oscillating','central'].some(k=>options[k]!==undefined)){if(!global.LubricaPlantSpecial)throw Error('Не загружен профильный пакет R9.');global.LubricaPlantSpecial.prepare(d,options,audit,allow,changes,{equipmentIdentity,motorValues,applyValues,applyConfirmedNorm,newPointCalculation});}
+ if(options.lubricators!==undefined){if(!global.LubricaTmcRecovery)throw Error('Не загружен профиль LAGD');global.LubricaTmcRecovery.prepareLubricators(d,options,audit,allow,changes,{applyConfirmedNorm,evidence});}
  const parts=byId(d.components),equipment=byId(d.equipment),pts=byId(d.lubricationPoints);
+ const filterIds=options.componentIds==null?null:new Set(arr(options.componentIds).map(text));if(filterIds&&(!Array.isArray(options.componentIds)||!filterIds.size||filterIds.size!==options.componentIds.length||[...filterIds].some(id=>!parts.has(id))))throw Error('Некорректный выбор ТМЦ.');
  const selected=manifest.filter(x=>x?.confirmed===true),selectedIds=new Set();if(selected.length>1000)throw Error('За один проход не более 1000 подтверждённых ТМЦ.');
  for(const item of selected){const id=text(item.componentId);if(!id||selectedIds.has(id))throw Error('Повторная или отсутствующая ТМЦ в реестре');selectedIds.add(id)}
- if(options.context===true)for(const c of d.components){const row=sourceRows.get(c.id),rule=contextRule(c);if(!rule||!row||!inScope(row)||allow.components.has(c.id)||selectedIds.has(c.id)||!['context_proposal','clarify','constructor_review','excluded_proposal'].includes(row.status)||row.pointIds.length||!row.equipmentId||protectedSet.points.has(c.id))continue;
+ if(options.context===true)for(const c of d.components){const row=sourceRows.get(c.id),rule=contextRule(c);if(!rule||!row||!inScope(row)||filterIds&&!filterIds.has(c.id)||allow.components.has(c.id)||selectedIds.has(c.id)||!['context_proposal','clarify','constructor_review','excluded_proposal'].includes(row.status)||row.pointIds.length||!row.equipmentId||protectedSet.points.has(c.id))continue;
   const reason=rule.reason,sourceReference='R9.2 '+rule.id+' · исходное наименование: '+c.name;
   const p=E.preview(d,c.id,'context',{reason,sourceReference});if(!p.allowed){warnings.push(c.id+': '+p.errors.join('; '));continue}
   E.commit(d,c.id,'context',{reason,sourceReference});allow.components.add(c.id);changes.push({kind:'context',id:c.id,name:c.name,detail:reason});
  }
  if(options.classify===true)for(const c of d.components){
-  const row=sourceRows.get(c.id);if((c.candidateState||'unclassified')!=='unclassified'||c.engineeringDecision||c.lubricationDomainOverride==='REVIEW'||!row||!inScope(row)||allow.components.has(c.id)||selectedIds.has(c.id)||row.pointIds.length||!['clarify','constructor_review','point_review','context_proposal'].includes(row.status))continue;
+  const row=sourceRows.get(c.id);if((c.candidateState||'unclassified')!=='unclassified'||c.engineeringDecision||c.lubricationDomainOverride==='REVIEW'||!row||!inScope(row)||filterIds&&!filterIds.has(c.id)||allow.components.has(c.id)||selectedIds.has(c.id)||row.pointIds.length||!['clarify','constructor_review','point_review','context_proposal'].includes(row.status))continue;
   const h=classifyHint(c)||global.LubricaClassifier.classifyComponent(clone(c));
   if(!['review','candidate','equipment'].includes(h?.candidateState)||h.candidateKind==='equipment_context')continue;
   // Classification is not a physical or engineering confirmation. Copy native fields only.
@@ -517,6 +520,7 @@ function preview(input,options={}){
   if(['context','clarify','not_lubricated'].includes(item.action)){
    E.commit(d,id,item.action,{reason,sourceReference});allow.components.add(id);changes.push({kind:item.action,id,name:c.name,detail:reason});continue;
   }
+  if(global.LubricaAutomaticLubricator?.isLagd(c.name)||c.candidateCategory==='automatic_lubricator')throw Error(id+': используйте профиль одноточечного лубрикатора.');
   if(item.action!=='point'||row.status!=='point_review'||c.candidateKind==='equipment_template'||c.candidateEquipmentType)throw Error(id+': составной механизм разбирается штатным конструктором');
   if(c.candidateState==='unclassified'){const cc=global.LubricaClassifier.classifyComponent(clone(c));if(cc.candidateCategory!==row.category||!['candidate','review'].includes(cc.candidateState))throw Error(id+': категория требует уточнения');Object.assign(c,cc)}
   if(!c.candidateCategory||c.candidateCategory!==row.category||item.physicalConfirmed!==true)throw Error(id+': не подтверждена категория или физическое место');

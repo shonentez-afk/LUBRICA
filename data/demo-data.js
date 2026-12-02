@@ -1,7 +1,7 @@
 "use strict";
-const APP_VERSION="1.0.34.5";
-const TYPE_LABELS={bearing:"Подшипник",chain:"Цепь",gearbox_oil:"Редукторное масло",coupling:"Муфта",open_gear:"Открытая зубчатая передача",guide:"Направляющая",joint:"Шарнир",bushing:"Втулка",screw:"Винтовая передача",rope:"Канат",oil_system:"Масляная система",central_point:"Централизованная подача",other:"Прочая точка"};
-const TYPE_ICONS={bearing:"◉",chain:"⛓",gearbox_oil:"⬡",coupling:"◌",open_gear:"⚙",guide:"↔",joint:"◇",bushing:"○",screw:"↻",rope:"〰",oil_system:"◒",central_point:"◎",other:"◆"};
+const APP_VERSION="1.0.34.6";
+const TYPE_LABELS={bearing:"Подшипник",chain:"Цепь",gearbox_oil:"Редукторное масло",coupling:"Муфта",open_gear:"Открытая зубчатая передача",guide:"Направляющая",joint:"Шарнир",bushing:"Втулка",screw:"Винтовая передача",rope:"Канат",oil_system:"Масляная система",automatic_lubricator:"Автоматический лубрикатор",central_point:"Централизованная подача",other:"Прочая точка"};
+const TYPE_ICONS={bearing:"◉",chain:"⛓",gearbox_oil:"⬡",coupling:"◌",open_gear:"⚙",guide:"↔",joint:"◇",bushing:"○",screw:"↻",rope:"〰",oil_system:"◒",central_point:"◎",automatic_lubricator:"◉",other:"◆"};
 const STATUS_LABELS={ready:"Готово",review:"Требует проверки",issue:"Требуются данные"};
 const SCOPE_LABELS={silos:"Суточные силосы",cupola:"Вагранка",forming:"Волокноосаждение",saw:"Распиловка",pack:"Упаковка"};
 const LINE_BY_SCOPE={silos:"Линия 1",cupola:"Линия 1",forming:"Линия 1",saw:"Линия 2",pack:"Линия 2"};

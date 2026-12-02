@@ -114,8 +114,9 @@ function audit(database=db()){
          check('structure',has(e.areaId),issue('EQUIPMENT_AREA_MISSING','structure','error','equipment',e.id,'Оборудование без участка',`${e.name||e.id}: не назначен участок.`,'Открыть структуру'))}
    const binding=p.componentBinding||{},bindingId=clean(binding.actualLibraryEntryId||binding.libraryEntryId);
    check('structure',!!bindingId,issue('COMPONENT_LIBRARY_UNBOUND','structure','warn','point',p.id,'Компонент не связан со Справочником',`Точка ${p.legacyId||p.id}: нет привязки компонента к инженерному Справочнику.`,'Открыть точку'));
-   if(bindingId&&libraryIds.size)check('structure',libraryIds.has(bindingId),issue('COMPONENT_LIBRARY_ENTRY_MISSING','structure','error','point',p.id,'Привязка к Справочнику потеряна',`Точка ${p.legacyId||p.id}: запись ${bindingId} отсутствует в Справочнике.`,'Открыть точку'));
+   if(bindingId&&libraryIds.size)check('structure',(libraryIds.has(bindingId)||(p.category==='automatic_lubricator'&&global.LubricaAutomaticLubricator?.lookup(p.automaticLubricator?.designation)?.id===bindingId)),issue('COMPONENT_LIBRARY_ENTRY_MISSING','structure','error','point',p.id,'Привязка к Справочнику потеряна',`Точка ${p.legacyId||p.id}: запись ${bindingId} отсутствует в Справочнике.`,'Открыть точку'));
  }
+ for(const x of global.LubricaTmcRecovery?.auditLubricators?.(d)||[])check('structure',false,issue('AUTO_LUBRICATOR_REVIEW','structure','blocker',x.entityType,x.id,'Проверить одноточечную подачу',x.message,'Открыть структуру'));
  // Duplicate physical point detection must use a physical origin key, not a catalogue/library entry id.
  // Many independent points may legitimately use the same UCP212/UC216/etc. library entry.
  const originGroups=new Map();

@@ -17,6 +17,7 @@ function mount(d){
  const title='<div class="structure-arrangement-copy"><span class="eyebrow">ПОДГОТОВКА КАРТЫ СМАЗКИ</span><b>'+(selectedRow?'Фактическая конструкция':'Оборудование выбранной ветки')+'</b><p>ТМЦ — источники моделей, а не количество опор или цепных контуров.</p></div>';
  panel.innerHTML=title;
  if(active.length)W.LubricaSpecialRecoveryUI?.mount?.(panel,d,{type:sel.type,id:sel.id});
+ W.LubricaTmcRecoveryUI?.mount?.(panel,d,{type:sel.type,id:sel.id});
  W.LubricaStructureCompleteness?.mount?.(panel,d,{type:sel.type,id:sel.id});
  if(selectedRow){
   const r=selectedRow,e=by(d.equipment,r.id),g=arr(e.structureRecovery?.groups);

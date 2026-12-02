@@ -18,7 +18,7 @@ with sync_playwright() as pw:
     page.on('dialog',lambda d:d.accept())
     page.goto((ROOT/'index.html').as_uri(),wait_until='load')
     page.wait_for_function('window.LubricaBootOK===true')
-    assert page.evaluate('APP_VERSION')=='1.0.34.5'
+    assert page.evaluate('APP_VERSION')==json.loads((ROOT/'manifest.json').read_text(encoding='utf-8'))['version']
     raw=page.evaluate('''() => {
       const d=LubricaCore.DatabaseSchema.createEmpty('R9.3 synthetic browser');
       d.plants=[{id:'P',name:'QA plant'}];d.lines=[{id:'L1',plantId:'P',name:'Line 1'},{id:'L2',plantId:'P',name:'Line 2'}];

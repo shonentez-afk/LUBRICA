@@ -56,7 +56,7 @@ function catalog(d,scope={type:'project'},kind='gearboxes'){
     row(e,null,e.id,[e.id],{elementCount:ev.elements.length,serviceCount:ev.serviceComponents.length},reason);
    }
   }else if(kind==='central'){
-   const used=new Set(d.lubricationPoints.flatMap(p=>arr(p.centralLubrication?.outlets).map(o=>o.pointId))),tasks=new Map();for(const t of d.tasks)add(tasks,t.lubricationPointId,t);
+   const used=new Set(d.lubricationPoints.flatMap(p=>[...arr(p.centralLubrication?.outlets).map(o=>o.pointId),p.automaticLubricator?.targetPointId].filter(Boolean))),tasks=new Map();for(const t of d.tasks)add(tasks,t.lubricationPointId,t);
    for(const c of d.components){
     const e=eq.get(c.equipmentId);if(!e||!ids.has(e.id)||outOf(e)||c.status==='retired'||c.candidateCategory!=='central_point'&&!/^(?:лубрикатор|инжектор\s+масла|дозатор\s+смазки|насос\s+смазочный|насос\s+системы\s+смазки)(?:\s|$)/u.test(norm(c.name)))continue;
     const t=templates.get(c.id),ar=rowsMap.get('component:'+c.id);let reason='';
@@ -65,7 +65,7 @@ function catalog(d,scope={type:'project'},kind='gearboxes'){
     else if((c.candidateState||'unclassified')==='unclassified')reason='ТМЦ не классифицирован — сначала выполните разбор ТМЦ, затем подтвердите модель и схему подачи';
     else if(!t)reason='Уточнить классификацию и исполнение системы подачи';
     const outletOptions=[];
-    if(!reason)for(const p of d.lubricationPoints){const owner=eq.get(p.equipmentId);if(!owner||!ids.has(owner.id)||outOf(owner)||owner.lineId!==e.lineId||owner.areaId!==e.areaId||p.category==='central_point'||p.status==='retired'||p.status!=='confirmed'&&p.engineeringSources?.physical?.serviceAccessConfirmed!==true)continue;
+    if(!reason)for(const p of d.lubricationPoints){const owner=eq.get(p.equipmentId);if(!owner||!ids.has(owner.id)||outOf(owner)||owner.lineId!==e.lineId||owner.areaId!==e.areaId||['central_point','automatic_lubricator'].includes(p.category)||p.status==='retired'||p.status!=='confirmed'&&p.engineeringSources?.physical?.serviceAccessConfirmed!==true)continue;
      const direct=arr(tasks.get(p.id)).filter(t=>norm(t.approvalStatus)!=='disabled'&&['regrease','lubricant_apply','lubrication_service'].includes(t.activityType)&&!t.obsoleteByBearingPolicy&&!t.obsoleteByMotorPolicy);
      const reason=used.has(p.id)?'Уже связан с дозатором':direct.length?'Есть отдельное мероприятие подачи смазки — нужна индивидуальная сверка':'Если это фактический выход дозатора, подтвердите связь';
      outletOptions.push({id:p.id,name:p.name,code:code(owner),equipmentName:owner.name,blocked:used.has(p.id)||!!direct.length,reason});

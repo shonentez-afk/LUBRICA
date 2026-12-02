@@ -33,6 +33,8 @@ on:
       - 'test/test_r9_3_special_browser.py'
       - 'test/test_r9_4_systems_recovery.js'
       - 'test/test_r9_4_systems_browser.py'
+      - 'test/test_r9_5_tmc_recovery.js'
+      - 'test/test_r9_5_tmc_browser.py'
       - 'test/test_r9_clean_package_browser.py'
       - 'data/demo-data.js'
       - 'manifest.json'
@@ -174,14 +176,14 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/r9-clean-source" HEAD
           python "$RUNNER_TEMP/r9-clean-source/tools/build_r9_clean_package.py" --out "$RUNNER_TEMP/r9-package"
           cd "$RUNNER_TEMP/r9-package"
-          sha256sum -c LUBRICA_1_0_34_5_R9_4_RC1.zip.sha256
-          unzip -tq LUBRICA_1_0_34_5_R9_4_RC1.zip
+          sha256sum -c LUBRICA_1_0_34_6_R9_5_RC1.zip.sha256
+          unzip -tq LUBRICA_1_0_34_6_R9_5_RC1.zip
       - name: Upload clean R9 candidate ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: LUBRICA_1_0_34_5_R9_4_RC1
+          name: LUBRICA_1_0_34_6_R9_5_RC1
           path: |
-            ${{ runner.temp }}/r9-package/LUBRICA_1_0_34_5_R9_4_RC1.zip
-            ${{ runner.temp }}/r9-package/LUBRICA_1_0_34_5_R9_4_RC1.zip.sha256
+            ${{ runner.temp }}/r9-package/LUBRICA_1_0_34_6_R9_5_RC1.zip
+            ${{ runner.temp }}/r9-package/LUBRICA_1_0_34_6_R9_5_RC1.zip.sha256
           if-no-files-found: error
           retention-days: 30
