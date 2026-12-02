@@ -151,6 +151,7 @@ echo '[R9 EIGHTH PASS INTEGRATION, PPR MIGRATION AND RECOVERY]'; run_test node t
 echo '[R9.2 PHYSICAL GROUPS AND MISSING TMC]'; run_test node test/test_r9_2_structure_recovery.js
 echo '[R9.2 VERIFIED BATCH STRUCTURE AND ATOMIC MACHINE ROLLBACK]'; run_test node test/test_r9_2_batch_recovery.js
 echo '[R9.3 SPECIALIST RECOVERY, OEM PROFILES AND ATOMIC TRANSACTIONS]'; run_test node test/test_r9_3_special_recovery.js
+echo '[R9.4 SYSTEMS, CENTRAL SUPPLY AND SCOPED COMPLETENESS]'; run_test node test/test_r9_4_systems_recovery.js
 if [ "$failures" -ne 0 ]; then
   printf 'REGRESSION FAILED: %s test commands failed\n' "$failures" >&2
   exit 1

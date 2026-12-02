@@ -584,9 +584,9 @@ function* specialSeriesSteps(input,requests){
   const eqs=byId(d.equipment),parts=byId(d.components);let prepared=0,skipped=0;
   for(const [i,req] of requests.entries()){
    yield {done:i,total:requests.length};
-   const kind=text(req?.kind),item=req?.item,id=text(item?.componentId||item?.equipmentId),ownerId=kind==='fans'?id:parts.get(id)?.equipmentId,e=eqs.get(ownerId),label=text(e?.name||id);
+   const kind=text(req?.kind),item=req?.item,id=text(item?.componentId||item?.equipmentId),ownerId=['fans','oscillating'].includes(kind)?id:parts.get(id)?.equipmentId,e=eqs.get(ownerId),label=text(e?.name||id);
    try{
-    if(!['fans','gearboxes','motors'].includes(kind)||!e||!id||owners.has(ownerId)||item?.confirmed!==true)throw Error('Неоднозначный агрегат: отдельная машина должна проверяться только один раз за пакет.');
+    if(!['fans','gearboxes','motors','oscillating','central'].includes(kind)||!e||!id||owners.has(ownerId)||item?.confirmed!==true)throw Error('Неоднозначный агрегат: отдельная машина должна проверяться только один раз за пакет.');
     owners.add(ownerId);
     if(req.lineId!==e.lineId||req.areaId!==e.areaId)throw Error('Изменилась принадлежность агрегата к выбранной области.');
     const p=preview(d,{[kind]:[item],lineId:e.lineId,areaId:e.areaId});
@@ -599,7 +599,8 @@ function* specialSeriesSteps(input,requests){
     const detail=candidate.tasks.filter(t=>ids.has(t.lubricationPointId)).map(t=>({point:points.get(t.lubricationPointId)?.name||'',operation:t.operation,quantity:t.quantity?.calculated??null,unit:t.quantity?.unit||'',interval:t.schedule?.legacyText||[t.schedule?.calculatedHours&&t.schedule.calculatedHours+' ч',t.schedule?.calculatedCalendarMonths&&t.schedule.calculatedCalendarMonths+' мес.'].filter(Boolean).join(' / '),quantitySource:t.quantity?.source||'',intervalSource:t.schedule?.source||''}));
     d=candidate;for(const k of Object.keys(allow))for(const v of native.allow[k])allow[k].add(v);
     changes.push(...p.changes);warnings.push(...p.warnings);prepared++;
-    rows.push({id,ownerId,label,code:e.externalCode||e.id,status:'ready',points:p.summary.createdPoints,tasks:p.summary.createdTasks,detail,message:p.changes.filter(x=>['fan','motor','constructor'].includes(x.kind)).map(x=>x.detail).join('; ')});
+    const supply=ps.map(x=>points.get(x.id)?.centralLubrication?.calculation).find(Boolean)||null;
+    rows.push({id,ownerId,label,code:e.externalCode||e.id,status:'ready',points:p.summary.createdPoints,tasks:p.summary.createdTasks,detail,supply,message:p.changes.filter(x=>['fan','motor','constructor','oscillating','central'].includes(x.kind)).map(x=>x.detail).join('; ')});
    }catch(err){skipped++;rows.push({id,ownerId,label,code:e?.externalCode||ownerId||id,status:'blocked',message:text(err.message||err)});}
   }
   const check=guard(input,d,allow);if(!check.ok)throw Error(check.issues.join('; '));

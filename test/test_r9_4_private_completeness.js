@@ -1,0 +1,16 @@
+'use strict';
+const fs=require('fs'),path=require('path'),vm=require('vm');
+const root=path.resolve(__dirname,'..'),W={LubricaSystem:{registerModule(){},notify(){}},addEventListener(){},dispatchEvent(){}};W.window=W;
+const ctx=vm.createContext({window:W,console,Date,JSON,document:{addEventListener(){},querySelector(){return null}},CustomEvent:class{},setTimeout,clearTimeout});
+const list=[...fs.readFileSync(path.join(root,'index.html'),'utf8').matchAll(/<script src="\.\/([^" ]+)"/g)].map(x=>x[1]).filter(x=>/^(core\/database-(schema|normalizer|migrations|safety)\.js|core\/(database|migration|ids|state)\.js|structure\/(context|recovery|special-recovery|completeness)\.js|bearings\/(catalog-data|multi-oem-data|fleet-gap-data|library|offline-evidence|source-registry|calculator)\.js|components\/(?!library-ui)[^/]+\.js|motors\/(motor-oem-data|motor-method-resolver|motor-calculator|motor-ui)\.js|calculations\/(.*-calculator|gearbox-architecture|engineering-sources|non-bearing-provenance)\.js|import\/(component-classifier|lubrication-domain-cleanup|candidate-finalizer)\.js|conveyors\/.*\.js|rotating\/.*\.js|oscillating\/.*\.js|fans\/.*\.js|machines\/.*\.js|qa\/(engineering-decisions|point-acceleration|task-readiness|qa-engine|safe-bulk|plant-completion|plant-batch|plant-route-bridge|plant-special|plant-acceptance)\.js|routes\/(route-auto-grouping|route-complex-cadence|route-due|route-workload|route-automation|route-engine|route-planning|route-preparation|route-plan-fact)\.js|checklist\/checklist-engine\.js|lubrication\/analog-transfer\.js)$/.test(x));
+for(const f of list)new vm.Script(fs.readFileSync(path.join(root,f),'utf8'),{filename:f}).runInContext(ctx);
+let saves=0;W.LubricaCore.Storage={saveRecovery(){saves++;return Promise.resolve(true)}};
+const S=W.LubricaCore.State,B=W.LubricaPlantBatch,A=W.LubricaPlantCompletion,F=W.LubricaPlantAcceptance,QA=W.LubricaProgramQA;
+const assert=require('node:assert/strict'),P=W.LubricaSpecialRecovery,clone=x=>JSON.parse(JSON.stringify(x));
+const C=W.LubricaStructureCompleteness;
+// Local-only read-only audit. Do not publish a real plant JSON.
+const file=process.argv[2];if(!file)throw Error('Provide private JSON locally.');
+S.activateDatabase(W.LubricaCore.DatabaseSafety.prepare(JSON.parse(fs.readFileSync(file,'utf8'))).database,'json');const live=S.getDatabase(),before=JSON.stringify(live);
+const scope={type:'project'},yes=r=>{assert(r.ok,r.errors?.join('; '));return r;};
+for(const kind of ['oscillating','central']){const cat=yes(P.catalog(live,scope,kind));console.log(kind,JSON.stringify(cat.summary),JSON.stringify(cat.rows.filter(r=>r.status==='blocked').reduce((a,r)=>(a[r.reason]=(a[r.reason]||0)+1,a),{})));assert.equal(JSON.stringify(live),before);}
+const report=yes(C.inspect(live,scope));console.log('PRIVATE completeness',JSON.stringify(report.summary));assert.equal(JSON.stringify(live),before);const area=live.areas[0],local=yes(C.inspect(live,{type:'area',id:area.id}));const allowed=W.LubricaStructureRecovery.scopeIds(live,{type:'area',id:area.id});assert(local.records.every(r=>allowed.has(r.equipmentId)));assert.equal(JSON.stringify(live),before);console.log('PASS private read-only completeness and systems inventory, exact area scope; source file untouched');

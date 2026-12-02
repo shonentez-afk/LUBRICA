@@ -17,6 +17,7 @@ function mount(d){
  const title='<div class="structure-arrangement-copy"><span class="eyebrow">ПОДГОТОВКА КАРТЫ СМАЗКИ</span><b>'+(selectedRow?'Фактическая конструкция':'Оборудование выбранной ветки')+'</b><p>ТМЦ — источники моделей, а не количество опор или цепных контуров.</p></div>';
  panel.innerHTML=title;
  if(active.length)W.LubricaSpecialRecoveryUI?.mount?.(panel,d,{type:sel.type,id:sel.id});
+ W.LubricaStructureCompleteness?.mount?.(panel,d,{type:sel.type,id:sel.id});
  if(selectedRow){
   const r=selectedRow,e=by(d.equipment,r.id),g=arr(e.structureRecovery?.groups);
   panel.insertAdjacentHTML('beforeend',metrics([['ТМЦ в машине',r.components],['Точки в машине',r.points],['ТМЦ в дочерних',r.childComponents],['Точки в дочерних',r.childPoints]])+(r.questions.length?'<div class="recovery-note"><b>Что уточнить</b><ul>'+r.questions.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')+(r.status==='outside'?'<div class="recovery-note">Объект вне согласованного охвата. Данные не изменяются.</div>':r.status==='container'?'<div class="recovery-note">Структурная группа: откройте дочернюю машину. Не создавайте точки родительскому контейнеру.</div>':r.status==='native'?'<div class="recovery-note">Для этого оборудования используется специализированный штатный конструктор.</div>':''));
