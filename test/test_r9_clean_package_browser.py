@@ -35,14 +35,14 @@ with tempfile.TemporaryDirectory(prefix="lubrica-r9-clean-") as temp:
         page.on("dialog", lambda d: d.accept())
         page.goto(index.as_uri(),wait_until="load")
         page.wait_for_function("window.LubricaBootOK===true")
-        assert page.evaluate("APP_VERSION") == "1.0.34.1"
+        assert page.evaluate("APP_VERSION") == "1.0.34.3"
         assert page.evaluate("LubricaCore.State.isDemo()===true")
         assert page.evaluate("seedPoints.length===12 && seedPoints.every(p=>p.position.startsWith('DEMO-'))")
-        assert page.evaluate("typeof LubricaPlantBatch.preview==='function' && typeof LubricaPlantAcceptance.preview==='function' && typeof LubricaPlantRouteBridge.preview==='function' && typeof LubricaComplexCadence.preview==='function'")
+        assert page.evaluate("typeof LubricaPlantBatch.preview==='function' && typeof LubricaPlantAcceptance.preview==='function' && typeof LubricaPlantRouteBridge.preview==='function' && typeof LubricaComplexCadence.preview==='function' && typeof LubricaStructureRecovery.previewBatch==='function' && typeof LubricaStructureRecoveryUI.openBatch==='function'")
         raw = page.evaluate("JSON.stringify(LubricaCore.Database.createEmpty('R9 clean package smoke'))")
         page.locator("#jsonFileInput").set_input_files({"name":"r9-empty.json","mimeType":"application/json","buffer":raw.encode("utf8")})
         page.wait_for_function("LubricaCore.State.isDemo()===false")
-        assert page.evaluate("""() => {const d=LubricaCore.State.getDatabase();return d.project.name==='R9 clean package smoke'&&d.appVersion==='1.0.34.1'&&['equipment','components','lubricationPoints','tasks','routes','routePlanItems','checklistRuns'].every(k=>Array.isArray(d[k])&&!d[k].length)}""")
+        assert page.evaluate("""() => {const d=LubricaCore.State.getDatabase();return d.project.name==='R9 clean package smoke'&&d.appVersion==='1.0.34.3'&&['equipment','components','lubricationPoints','tasks','routes','routePlanItems','checklistRuns'].every(k=>Array.isArray(d[k])&&!d[k].length)}""")
         assert page.evaluate("LubricaCore.DatabaseSafety.inspect(LubricaCore.State.getDatabase()).ok")
         page.evaluate("window.showSaveFilePicker=undefined")
         with page.expect_download() as downloaded:
@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory(prefix="lubrica-r9-clean-") as temp:
         saved = temp/"r9-reopen.json"
         downloaded.value.save_as(saved)
         exported = json.loads(saved.read_text(encoding="utf8"))
-        assert exported["appVersion"] == "1.0.34.1" and exported["project"]["name"] == "R9 clean package smoke"
+        assert exported["appVersion"] == "1.0.34.3" and exported["project"]["name"] == "R9 clean package smoke"
         assert not exported["tasks"] and not exported["routes"]
         page.reload(wait_until="load")
         page.wait_for_function("window.LubricaBootOK===true")

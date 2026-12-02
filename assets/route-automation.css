@@ -217,3 +217,34 @@
 /* Keep the existing map toolbar usable with the additional native action. */
 #workspace .compact-map-toolbar{flex-wrap:wrap}
 #workspace .compact-map-controls{flex-wrap:wrap;justify-content:flex-end}
+/* Native structure preparation; same typography, palette and dialog shell. */
+.structure-recovery{display:grid!important;grid-template-columns:minmax(0,1fr);align-items:stretch!important;margin:0 0 14px;gap:10px;overflow:hidden}
+.structure-recovery .structure-arrangement-copy{min-width:0}
+.recovery-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.recovery-metrics>div{background:white;border:1px solid var(--line);border-radius:8px;padding:8px;display:grid;gap:4px;min-width:0}
+.recovery-metrics small,.recovery-list small,.recovery-groups small,.recovery-analogs small{font-size:11px;color:var(--muted);overflow-wrap:anywhere;display:block}
+.recovery-metrics b{font-size:18px;color:var(--ink)}
+.recovery-toolbar{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+.recovery-toolbar input,.recovery-toolbar select{width:100%;min-width:0}
+.recovery-list,.recovery-groups{display:grid;gap:6px;max-height:420px;overflow:auto;min-width:0}
+.recovery-list article,.recovery-groups article{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;background:#fff;border:1px solid var(--line);padding:8px;border-radius:8px;font-size:12px}
+.recovery-list article>div,.recovery-groups article>div{min-width:0;overflow-wrap:anywhere}
+.recovery-list article .mini-btn,.recovery-groups article .mini-btn{flex:none}
+.recovery-analogs{font-size:12px;min-width:0}.recovery-analogs article{padding:9px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.recovery-analogs summary{cursor:pointer;font-weight:600}.recovery-analogs p{margin:4px 0}
+.recovery-note{padding:9px;border:1px solid var(--line);border-radius:8px;background:white;font-size:12px;line-height:1.45;overflow-wrap:anywhere}.recovery-note ul{margin:5px 0 0;padding-left:17px}
+.recovery-actions{flex-wrap:wrap}
+#structureRecoveryDialog{width:min(1000px,96vw);max-width:96vw;max-height:92vh;padding:0;overflow:hidden}
+#structureRecoveryDialog .recovery-body{display:grid;gap:10px;overflow:auto;align-content:start}
+#structureRecoveryDialog .recovery-body>*{min-width:0}
+#structureRecoveryDialog .recovery-check{display:flex;align-items:flex-start;gap:7px;margin:8px 0;line-height:1.4}
+#structureRecoveryDialog .recovery-check input{margin-top:3px}
+#structureRecoveryDialog .recovery-preview{overflow:auto;max-height:38vh}
+#structureRecoveryDialog .recovery-preview table{min-width:500px}
+
+/* R9.2 batch preparation uses the same native dialog and panel styles. */
+#structureRecoveryDialog .recovery-batch-list{display:grid;gap:6px;max-height:42vh;overflow:auto;padding:2px}
+#structureRecoveryDialog .recovery-batch-row{display:block;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:white;min-width:0;overflow-wrap:anywhere}
+#structureRecoveryDialog .recovery-batch-row small{display:block;margin:4px 0;color:var(--muted)}
+#structureRecoveryDialog .recovery-batch-row .recovery-check{margin:0 0 5px}
+#structureRecoveryDialog .recovery-batch-row details{padding:5px 0;font-size:12px}
+#structureRecoveryDialog [hidden]{display:none!important}

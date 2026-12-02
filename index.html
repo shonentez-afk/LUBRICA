@@ -47,7 +47,7 @@
       <section class="module-page structure-page">
         <div class="module-header structure-header">
           <div><span class="eyebrow">СТРУКТУРА ПРОЕКТА</span><h1>Структура оборудования</h1><p>Ручное создание завода, линии, участка, оборудования, узла, точки смазки и мероприятия.</p></div>
-          <div class="route-actions"><button class="btn ghost" id="importResultsBtn">Результаты импорта</button><button class="btn secondary" id="plantStructureBtn">Разбор ТМЦ</button><button class="btn secondary" id="structureEditBtn">Изменить</button><button class="btn secondary" id="addPlantBtn">＋ Завод</button><button class="btn primary" id="structureAddBtn">＋ Добавить дочерний</button></div>
+          <div class="route-actions"><button class="btn ghost" id="importResultsBtn">Результаты импорта</button><button class="btn primary" id="structureRecoveryBtn">Подготовить карту</button><button class="btn secondary" id="plantStructureBtn">Разбор ТМЦ</button><button class="btn secondary" id="structureEditBtn">Изменить</button><button class="btn secondary" id="addPlantBtn">＋ Завод</button><button class="btn primary" id="structureAddBtn">＋ Добавить дочерний</button></div>
         </div>
         <div class="structure-summary" id="structureSummary"></div>
         <div class="structure-layout">
@@ -241,6 +241,7 @@
   <dialog id="systemDialog" class="system-dialog"></dialog>
   <dialog id="actionDialog"></dialog>
   <dialog id="routeExecutionDialog" class="route-execution-dialog"></dialog>
+  <dialog id="structureRecoveryDialog" class="route-execution-dialog" aria-label="Подготовка фактической конструкции"></dialog>
   <dialog id="plantCompletionDialog" class="route-execution-dialog plant-completion-dialog" aria-labelledby="plantCompletionTitle"></dialog>
   <dialog id="routePlanningDialog" class="route-planning-dialog"></dialog>
   <dialog id="structureDialog" class="structure-dialog"></dialog>
@@ -303,6 +304,8 @@
   <script src="./structure/point-wizard.js"></script>
   <script src="./structure/detail-ui.js"></script>
   <script src="./structure/structure.js"></script>
+  <script src="./structure/recovery.js"></script>
+  <script src="./structure/recovery-ui.js"></script>
   <script src="./import/import-engine.js"></script>
   <script src="./import/import-results.js"></script>
   <script src="./import/lubrication-domain-cleanup.js"></script>
