@@ -21,7 +21,7 @@ with sync_playwright() as pw:
     page.on('dialog',lambda d:d.accept())
     page.goto((ROOT/'index.html').as_uri(),wait_until='load')
     assert page.evaluate('window.LubricaBootOK===true')
-    assert page.evaluate('APP_VERSION')=='1.0.34.6'
+    assert page.evaluate('APP_VERSION')=='1.0.34.7'
     raw=page.evaluate(r'''() => {
 const W=window;
 function fixture(){const d=W.LubricaCore.DatabaseSchema.createEmpty('R9 pass2 QA');d.plants=[{id:'P',name:'QA'}];d.lines=[{id:'L1',plantId:'P',name:'L1'},{id:'L2',plantId:'P',name:'L2'}];d.areas=[{id:'A1',lineId:'L1',name:'A1'},{id:'A2',lineId:'L2',name:'A2'}];d.materials=[{id:'G',code:'G',name:'QA grease',kind:'grease',approved:true,status:'active',sourceReference:'Synthetic fixture'},{id:'O',code:'O',name:'QA oil',kind:'oil',approved:true,status:'active',sourceReference:'Synthetic fixture'}];d.tools=[{id:'TL',code:'TL',name:'QA tool',status:'active'}];return d;}

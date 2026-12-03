@@ -153,6 +153,7 @@ echo '[R9.2 VERIFIED BATCH STRUCTURE AND ATOMIC MACHINE ROLLBACK]'; run_test nod
 echo '[R9.3 SPECIALIST RECOVERY, OEM PROFILES AND ATOMIC TRANSACTIONS]'; run_test node test/test_r9_3_special_recovery.js
 echo '[R9.4 SYSTEMS, CENTRAL SUPPLY AND SCOPED COMPLETENESS]'; run_test node test/test_r9_4_systems_recovery.js
 echo '[R9.5 SCOPED TMC AND SINGLE POINT LUBRICATORS]'; run_test node test/test_r9_5_tmc_recovery.js
+echo '[R9.6 UNIFIED WORKFLOW AND CHECKED MISSING PARAMETERS]'; run_test node test/test_r9_6_workflow.js
 if [ "$failures" -ne 0 ]; then
   printf 'REGRESSION FAILED: %s test commands failed\n' "$failures" >&2
   exit 1

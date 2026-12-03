@@ -32,6 +32,8 @@ on:
       - 'test/test_r9_4_systems_browser.py'
       - 'test/test_r9_5_tmc_recovery.js'
       - 'test/test_r9_5_tmc_browser.py'
+      - 'test/test_r9_6_workflow.js'
+      - 'test/test_r9_6_workflow_browser.py'
       - 'qa/plant-completion-ui.js'
       - 'ui/checks-settings.js'
       - 'ui/user-guide.js'
@@ -119,18 +121,19 @@ jobs:
           python test/test_r9_3_special_browser.py
           python test/test_r9_4_systems_browser.py
           python test/test_r9_5_tmc_browser.py
+          python test/test_r9_6_workflow_browser.py
       - name: Real extracted clean ZIP smoke test
         run: |
           # Regression tests can generate tracked reports; never package their working tree.
           git status --short --untracked-files=no
           git worktree add --detach "$RUNNER_TEMP/r9-clean-source" HEAD
           python "$RUNNER_TEMP/r9-clean-source/tools/build_r9_clean_package.py" --out "$RUNNER_TEMP/r9-package"
-          python "$RUNNER_TEMP/r9-clean-source/test/test_r9_clean_package_browser.py" "$RUNNER_TEMP/r9-package/LUBRICA_1_0_34_6_R9_5_RC1.zip"
+          python "$RUNNER_TEMP/r9-clean-source/test/test_r9_clean_package_browser.py" "$RUNNER_TEMP/r9-package/LUBRICA_1_0_34_7_R9_6_RC1.zip"
       - name: Export screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: LUBRICA_R9_5_CHROMIUM_SCREENSHOTS
+          name: LUBRICA_R9_6_CHROMIUM_SCREENSHOTS
           path: |
             test-artifacts/routes-r2/*.png
             test-artifacts/routes-r3a/*.png
@@ -143,5 +146,6 @@ jobs:
             test-artifacts/r9-3-special/*.png
             test-artifacts/r9-4-systems/*.png
             test-artifacts/r9-5-tmc/*.png
+            test-artifacts/r9-6-workflow/*.png
           if-no-files-found: warn
           retention-days: 30

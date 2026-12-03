@@ -255,3 +255,11 @@
 #structureRecoveryDialog .special-recovery-housing label{min-width:0}
 #structureRecoveryDialog .special-recovery-housing input,#structureRecoveryDialog .special-recovery-housing select{max-width:100%;min-width:0}
 .special-recovery-entry p{margin:5px 0 8px}
+/* R9.6: the coordinator uses the existing recovery dialog and native controls. */
+#structureRecoveryDialog [data-wf-nav]{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#structureRecoveryDialog [data-wf-content] article>div{flex:1;min-width:0}
+#structureRecoveryDialog [data-wf-content] article>.recovery-check{flex:0 0 auto;margin:2px 0}
+#structureRecoveryDialog [data-wf-content] article>.recovery-check .sr-only{position:absolute;width:1px;height:1px;clip:rect(0,0,0,0);overflow:hidden}
+#structureRecoveryDialog [data-wf-content] [data-wf-fields]{margin-top:12px}
+#structureRecoveryDialog [data-wf-summary] .recovery-metrics{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+@media(max-width:540px){#structureRecoveryDialog [data-wf-nav] .btn{font-size:11px;padding:7px 8px}#structureRecoveryDialog [data-wf-content] article .mini-btn{white-space:normal;max-width:95px}}

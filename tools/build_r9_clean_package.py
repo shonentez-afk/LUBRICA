@@ -14,13 +14,13 @@ from urllib.parse import unquote, urlsplit
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "1.0.34.6"
-PREFIX = "LUBRICA_1_0_34_6_R9_5_RC1"
+VERSION = "1.0.34.7"
+PREFIX = "LUBRICA_1_0_34_7_R9_6_RC1"
 DIRS = set("assets bearings calculations checklist components conveyors core data export fans import js lubrication machines materials motors oscillating qa rotating routes structure ui vendor".split())
 TOP = {"index.html", "manifest.json", "Создать ярлык LUBRICA.bat"}
 JSON_FILES = {"manifest.json", "assets/guide/capture-manifest.json"}
 EXTS = {".js", ".css", ".png", ".ico", ".pdf", ".txt"}
-REQUIRED = {"index.html", "manifest.json", "data/demo-data.js", "core/database-schema.js", "core/database-session-ui.js", "core/storage.js", "core/state.js", "qa/plant-batch.js", "structure/recovery.js", "structure/recovery-ui.js", "structure/special-recovery.js", "structure/special-recovery-ui.js", "structure/completeness.js", "structure/tmc-recovery.js", "structure/tmc-recovery-ui.js", "components/automatic-lubricator-data.js", "qa/plant-special.js", "qa/plant-acceptance.js", "qa/plant-route-bridge.js", "routes/route-complex-cadence.js", "routes/route-engine.js", "routes/route-due.js", "routes/route-automation.js", "routes/route-workload.js", "routes/route-planning.js", "checklist/checklist-engine.js", "ui/user-guide.js", "assets/guide/capture-manifest.json"}
+REQUIRED = {"index.html", "manifest.json", "data/demo-data.js", "core/database-schema.js", "core/database-session-ui.js", "core/storage.js", "core/state.js", "qa/plant-batch.js", "structure/recovery.js", "structure/recovery-ui.js", "structure/special-recovery.js", "structure/special-recovery-ui.js", "structure/completeness.js", "structure/tmc-recovery.js", "structure/tmc-recovery-ui.js", "structure/workflow.js", "structure/workflow-ui.js", "components/automatic-lubricator-data.js", "qa/plant-special.js", "qa/plant-acceptance.js", "qa/plant-route-bridge.js", "routes/route-complex-cadence.js", "routes/route-engine.js", "routes/route-due.js", "routes/route-automation.js", "routes/route-workload.js", "routes/route-planning.js", "checklist/checklist-engine.js", "ui/user-guide.js", "assets/guide/capture-manifest.json"}
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
@@ -80,7 +80,7 @@ def build(output):
     if git("status", "--porcelain", "--untracked-files=no").strip():
         raise ValueError("Build from a clean Git checkout, not an edited working tree")
     files["R9_README.txt"] = (
-        "LUBRICA 1.0.34.6 RC1 — R9.5\n"
+        "LUBRICA 1.0.34.7 RC1 — R9.6\n"
         f"Source commit: {commit}\n"
         "Проверочный кандидат, не утверждённая производственная версия.\n"
         "Структура → Подготовить карту: подтвердите физические группы; для совместимых машин примените проверенные группы к аналогам.\n"
@@ -88,6 +88,7 @@ def build(output):
         "Контроль полноты конструкции и карты: проверка выбранной ветки без изменений базы.\n"
         "Разбор ТМЦ по группам: безопасная классификация и переход к штатным конструкторам.\n"
         "Автоматические лубрикаторы: точная маркировка LAGD, подтвержденная точка, материал, замена и контроль.\n"
+        "Единый план заполнения: выбранная ветка, ТМЦ, конструкция, нормы, утверждение и только новые черновики маршрутов.\n"
         "Нормы и утверждение с аналога не копируются. Сохраните JSON после применения.\n"
         "Распакуйте архив полностью, откройте index.html в Microsoft Edge (file://).\n"
         "Учебная демобаза не является базой предприятия. Рабочий JSON в поставку не входит.\n"

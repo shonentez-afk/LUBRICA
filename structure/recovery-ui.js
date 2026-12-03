@@ -16,6 +16,7 @@ function mount(d){
  const metrics=(items)=>'<div class="recovery-metrics">'+items.map(([name,value])=>'<div><small>'+esc(name)+'</small><b>'+esc(value)+'</b></div>').join('')+'</div>';
  const title='<div class="structure-arrangement-copy"><span class="eyebrow">ПОДГОТОВКА КАРТЫ СМАЗКИ</span><b>'+(selectedRow?'Фактическая конструкция':'Оборудование выбранной ветки')+'</b><p>ТМЦ — источники моделей, а не количество опор или цепных контуров.</p></div>';
  panel.innerHTML=title;
+ W.LubricaStructureWorkflowUI?.mount?.(panel,d,{type:sel.type,id:sel.id});
  if(active.length)W.LubricaSpecialRecoveryUI?.mount?.(panel,d,{type:sel.type,id:sel.id});
  W.LubricaTmcRecoveryUI?.mount?.(panel,d,{type:sel.type,id:sel.id});
  W.LubricaStructureCompleteness?.mount?.(panel,d,{type:sel.type,id:sel.id});

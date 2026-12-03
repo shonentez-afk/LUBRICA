@@ -481,6 +481,14 @@ function prepareAnalogs(input,d,options,audit,allow,changes){
  }
 }
 function analogIdentity(point){const A=global.LubricaAnalogs;return {equipmentId:text(point?.equipmentId),nodeId:text(point?.nodeId),name:text(point?.name),designation:text(A?.designation?.(point)),d:point?.bearing?.d??null,D:point?.bearing?.D??null,B:point?.bearing?.B??null}}
+// Shared missing-value operation. savedOnly does not derive new reference doses.
+function fillExistingTask(d,p,t,motor,savedOnly=false){
+ const v=motor?{...motorValues(p,t,d),confirmedSaved:true}:savedValues(p,t),fallback=blank(t.quantity?.calculated)&&blank(t.quantity?.approved)&&!positive(v.quantity)&&!motor&&!savedOnly?referenceFor(p,t,d):null;
+ const fields=applyValues(t,{...fallback,...v,quantity:v.quantity??fallback?.quantity,unit:v.unit??fallback?.unit,quantitySource:v.quantitySource??fallback?.quantitySource});
+ if(global.LubricaStructureContext.activityNeedsMaterial(t.activityType)&&blank(t.materialId)&&blank(t.materialName)&&p.targetMaterialId){const mat=d.materials.find(x=>x.id===p.targetMaterialId&&x.status==='active'&&x.approved===true);if(mat){t.materialMode='point_target';t.materialId=mat.id;t.materialName=mat.name;fields.push('materialId')}}
+ return fields;
+}
+function savedCandidate(d,p,t){if(!p||!t||!global.LubricaStructureContext.activityTypesByCategory[p.category]?.includes(t.activityType))return[];const motor=p.category==='bearing'&&global.LubricaMotorUI?.motorContext?.(p,d);if(motor&&!p.motorService)return[];return fillExistingTask(d,p,clone(t),motor,true);}
 function preview(input,options={}){
  try{
  const A=global.LubricaPlantCompletion,E=global.LubricaEngineeringDecisions,F=global.LubricaCandidateFinalizer,C=global.LubricaStructureContext;
@@ -553,12 +561,15 @@ function preview(input,options={}){
  }
  // Read-only accounting for the preview. It must not change eligibility or
  // weaken protected norms; every scoped task gets one outcome.
+ if(options.taskParameters!==undefined){if(Object.keys(options).some(k=>k!=='taskParameters'))throw Error('Заполнение подтверждённых параметров должно быть отдельной транзакцией.');if(!global.LubricaStructureWorkflow)throw Error('Не загружена подготовка параметров R9.6.');global.LubricaStructureWorkflow.prepareParameters(d,options.taskParameters,audit,allow,changes);}
+ const fillIds=options.taskIds==null?null:new Set(arr(options.taskIds));
+ if(fillIds&&(!Array.isArray(options.taskIds)||!fillIds.size||fillIds.size!==options.taskIds.length||[...fillIds].some(id=>!d.tasks.some(t=>t.id===id))))throw Error('Некорректный выбор мероприятий.');
  const fillDiagnostics={scoped:0,protected:0,conflict:0,alreadyHandled:0,outside:0,unsupported:0,motor:0,unchanged:0,filled:0};
  if(options.fill===true){
   const blockedPoints=new Set(audit.rows.filter(r=>r.status==='conflict'||r.status==='out_of_scope').flatMap(r=>r.pointIds));
   for(const t of d.tasks){
    const p=pts.get(t.lubricationPointId),owner=p&&equipment.get(p.equipmentId);
-   if(!owner||!inScope({lineId:owner.lineId,areaId:owner.areaId}))continue;
+   if(!owner||fillIds&&!fillIds.has(t.id)||!inScope({lineId:owner.lineId,areaId:owner.areaId}))continue;
    fillDiagnostics.scoped++;
    if(protectedSet.tasks.has(t.id)||protectedSet.points.has(t.lubricationPointId)||terminal(t)){fillDiagnostics.protected++;continue;}
    if(blockedPoints.has(t.lubricationPointId)){fillDiagnostics.conflict++;continue;}
@@ -566,16 +577,17 @@ function preview(input,options={}){
    const e=scopeOf(d,p);if(!e){fillDiagnostics.outside++;continue;}
    if(!global.LubricaStructureContext.activityTypesByCategory[p.category]?.includes(t.activityType)){fillDiagnostics.unsupported++;continue;}
    const motor=p.category==='bearing'&&global.LubricaMotorUI?.motorContext?.(p,d);if(motor&&!p.motorService){fillDiagnostics.motor++;continue;}
-   const v=motor?{...motorValues(p,t,d),confirmedSaved:true}:savedValues(p,t),fallback=blank(t.quantity?.calculated)&&blank(t.quantity?.approved)&&!positive(v.quantity)&&!motor?referenceFor(p,t,d):null;
-   const fields=applyValues(t,{...fallback,...v,quantity:v.quantity??fallback?.quantity,unit:v.unit??fallback?.unit,quantitySource:v.quantitySource??fallback?.quantitySource});
-   if(C.activityNeedsMaterial(t.activityType)&&blank(t.materialId)&&blank(t.materialName)&&p.targetMaterialId){const mat=d.materials.find(x=>x.id===p.targetMaterialId&&x.status==='active'&&x.approved===true);if(mat){t.materialMode='point_target';t.materialId=mat.id;t.materialName=mat.name;fields.push('materialId')}}
+   const fields=fillExistingTask(d,p,t,motor,options.savedOnly===true);
    if(fields.length){fillDiagnostics.filled++;allow.tasks.add(t.id);changes.push({kind:'task_fill',id:t.id,name:p.name+' — '+t.operation,detail:fields.join(', '),quantity:t.quantity?.calculated??null,unit:t.quantity?.unit||'',interval:t.schedule?.legacyText||'',intervalHours:t.schedule?.calculatedHours??null,intervalMonths:t.schedule?.calculatedCalendarMonths??null,source:t.quantity?.source||t.schedule?.source||''})}else fillDiagnostics.unchanged++;
   }
  }
  prepareAnalogs(input,d,options,audit,allow,changes);
  const g=guard(input,d,allow);if(!g.ok)return{ok:false,errors:g.issues};
  const summary={repairedLinks:changes.filter(x=>x.kind==='repair_link').length,motors:changes.filter(x=>x.kind==='motor').length,oscillating:changes.filter(x=>x.kind==='oscillating').length,central:changes.filter(x=>x.kind==='central').length,fans:changes.filter(x=>x.kind==='fan').length,profiles:changes.filter(x=>x.kind==='profile').length,classification:changes.filter(x=>x.kind==='classification').length,context:changes.filter(x=>x.kind==='context').length,createdPoints:changes.filter(x=>x.kind==='point').length,createdTasks:changes.filter(x=>x.kind==='task_new').length,filledTasks:changes.filter(x=>x.kind==='task_fill').length,analogs:changes.filter(x=>x.kind==='analog').length,changes:changes.length};
- const report={ok:true,summary,changes,warnings,...(options.fill===true?{fillDiagnostics}:{}),requiresConfirmation:true,createsApprovedTasks:false,changesRoutes:false};plans.set(report,{before,working:d,allow});return report;
+ const report={ok:true,summary,changes,warnings,...(options.fill===true?{fillDiagnostics}:{}),requiresConfirmation:true,createsApprovedTasks:false,changesRoutes:false};
+ const expectedTasks=(options.taskParameters!==undefined||options.savedOnly===true)?new Map(d.tasks.filter(t=>allow.tasks.has(t.id)).map(t=>[t.id,clone(t)])):null;
+ if(expectedTasks?.size){const normalized=global.LubricaCore.Database.normalize(clone(d));global.LubricaComponentBinding?.reconcileDatabase?.(normalized);const checked=guardExpectedTasks(input,normalized,allow,expectedTasks);if(!checked.ok)return{ok:false,errors:checked.issues};}
+ plans.set(report,{before,working:d,allow,expectedTasks});return report;
  }catch(e){return{ok:false,errors:[text(e.message||e)]}}
 }
 // Sequential native specialist transactions. Each request is an already confirmed
@@ -616,10 +628,11 @@ function* specialSeriesSteps(input,requests){
 function previewSpecialSeries(input,requests){const it=specialSeriesSteps(input,requests);let x;do{x=it.next();}while(!x.done);return x.value;}
 async function previewSpecialSeriesAsync(input,requests,onProgress){const it=specialSeriesSteps(input,requests);let x;do{x=it.next();if(!x.done){onProgress?.(x.value);await new Promise(r=>setTimeout(r,0));}}while(!x.done);return x.value;}
 function apply(input,report){const p=plans.get(report);if(!p||JSON.stringify(input)!==p.before)throw Error('База или предпросмотр изменились. Выполните анализ повторно.');const result=clone(p.working),g=guard(input,result,p.allow);if(!g.ok)throw Error(g.issues.join('; '));return{database:result,summary:report.summary};}
+function guardExpectedTasks(before,after,allow,expected){const g=guard(before,after,allow);if(!expected)return g;const tasks=byId(after.tasks),issues=[...g.issues];for(const [id,t] of expected){if(!eq(t,tasks.get(id)))issues.push(id+': нормализация изменила результат заполнения. Откройте штатную карточку для проверки.');}return{ok:!issues.length,issues};}
 function commit(report){
  const S=global.LubricaCore.State,p=plans.get(report);if(!p)throw Error('Предпросмотр недоступен');const input=S.getDatabase();apply(input,report);
  if(!report.summary.changes)return{changed:false};
- S.applyCheckedDatabase(p.working,p.before,(before,after)=>guard(before,after,p.allow));
+ S.applyCheckedDatabase(p.working,p.before,(before,after)=>guardExpectedTasks(before,after,p.allow,p.expectedTasks));
  undoRecord={before:p.before,after:JSON.stringify(S.getDatabase()),allow:p.allow};plans.delete(report);return{changed:true,summary:report.summary};
 }
 function canUndo(){return !!undoRecord&&JSON.stringify(global.LubricaCore.State.getDatabase())===undoRecord.after;}
@@ -655,6 +668,6 @@ function fanTemplate(db,report,options={}){
  return arr(report.rows).filter(r=>r.source==='equipment'&&!r.pointIds.length&&!['conflict','out_of_scope','retired','decided'].includes(r.status)).flatMap(r=>{const e=eqs.get(r.id);if(!e||e.fanBearingArrangement||arr(e.maintenanceCreatedPointIds).length||!scopeOf(db,{equipmentId:e.id})||options.lineId&&options.lineId!==e.lineId||!['fan','fan_unit'].includes(e.maintenanceEquipmentType||e.equipmentType)&&!/вентилятор|дымосос/i.test(e.name))return[];const a=A.identifyAssets(db,e);if(a.fanCandidates.length!==1)return[];return[{equipmentId:e.id,identity:equipmentIdentity(e),fanAssetId:a.fan.id,fanIdentity:evidence(a.fan),motorAssetId:a.motorCandidates.length===1?a.motor.id:'',motorIdentity:a.motorCandidates.length===1?evidence(a.motor):null,confirmed:false,physicalConfirmed:false,driveType:'UNKNOWN',directOnMotorShaft:false,bearingArrangementType:'UNKNOWN',housings:[],reason:'',sourceReference:''}]});
 }
 function profileTemplate(db,report,options={}){const protectedSet=protectedIds(db),blocked=new Set(arr(report.rows).filter(r=>['conflict','out_of_scope'].includes(r.status)).flatMap(r=>r.pointIds));return arr(db.lubricationPoints).flatMap(p=>{const e=scopeOf(db,p),ts=arr(db.tasks).filter(t=>t.lubricationPointId===p.id);if(!e||options.lineId&&options.lineId!==e.lineId||protectedSet.points.has(p.id)||blocked.has(p.id)||!['coupling','ball_screw','linear_bearing','joint','bushing','guide'].includes(p.category)||Object.keys(p[CALC_KEYS[p.category]]?.calculation||{}).length||p.status!=='confirmed'&&p.engineeringSources?.physical?.serviceAccessConfirmed!==true||ts.some(terminal))return[];return ts.filter(t=>['regrease','grease_full_replacement','lubricant_apply','lubrication_service'].includes(t.activityType)).map(t=>({pointId:p.id,identity:profileIdentity(p),confirmed:false,physicalConfirmed:false,sourceReference:'',profileInput:{confirmed:false,activityType:t.activityType,quantitySource:'',intervalSource:'',input:{}}}))});}
-global.LubricaPlantBatch=Object.freeze({contextRule,classifyHint,preview,previewSpecialSeries,previewSpecialSeriesAsync,apply,commit,canUndo,undo,template,savedValues,referenceFor,applyConfirmedNorm,equipmentIdentity,analogIdentity,gearboxEntry,gearboxInspection,gearboxTemplate,analogTemplate,motorValues,newNonBearingCalculation,fanTemplate,profileTemplate,profileIdentity});
+global.LubricaPlantBatch=Object.freeze({contextRule,classifyHint,protectedIds,savedCandidate,preview,previewSpecialSeries,previewSpecialSeriesAsync,apply,commit,canUndo,undo,template,savedValues,referenceFor,applyConfirmedNorm,equipmentIdentity,analogIdentity,gearboxEntry,gearboxInspection,gearboxTemplate,analogTemplate,motorValues,newNonBearingCalculation,fanTemplate,profileTemplate,profileIdentity});
 global.LubricaSystem?.registerModule?.('Plant Completion Batch R9','ok','Предпросмотр, нативные расчёты и транзакция');
 })(window);
