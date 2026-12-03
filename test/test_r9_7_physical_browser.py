@@ -27,7 +27,14 @@ with sync_playwright() as pw:
     def f(k):return dlg.locator('[data-wf-f="'+k+'"]')
     f('feed').fill('Grease nipple');f('reference').fill('Synthetic inspected drawing');f('reason').fill('Synthetic physical position and actual access verified');snapshot=page.evaluate('JSON.stringify(LubricaCore.State.getDatabase())');dlg.locator('[data-wf-preview]').click();page.wait_for_function("document.querySelector('[data-wf-result]').textContent.includes('Подтвердите каждое')");assert dlg.locator('[data-wf-apply]').is_disabled();f('confirmed').check();dlg.locator('[data-wf-preview]').click();page.wait_for_function("!document.querySelector('[data-wf-apply]').disabled");assert 'К физической сверке: 2' in dlg.locator('[data-wf-result]').inner_text();assert page.evaluate('JSON.stringify(LubricaCore.State.getDatabase())')==snapshot;page.screenshot(path=str(OUT/'01-review.png'))
     dlg.locator('[data-wf-apply]').click();page.wait_for_function("LubricaCore.State.getDatabase().lubricationPoints.find(p=>p.id==='P2').serviceMode==='manual'");dlg.locator('[data-wf-group]').wait_for();assert page.evaluate("() => {const d=LubricaCore.State.getDatabase(),old="+snapshot+";return d.lubricationPoints.length===old.lubricationPoints.length&&JSON.stringify(d.tasks)===JSON.stringify(old.tasks)&&d.lubricationPoints.find(p=>p.id==='P3').serviceMode==='unknown'}")
-    dlg.locator('[data-wf-stage="norms"]').click();dlg.locator('[data-wf-mode]').select_option('manual');g=page.evaluate("LubricaStructureWorkflow.parameterCatalog(LubricaCore.State.getDatabase(),{type:'area',id:'A1'}).groups.find(g=>g.rows.some(r=>r.id==='T1')).signature");dlg.locator('[data-wf-group]').select_option(value=g);dlg.locator('[data-wf-select]').click();assert sorted(dlg.locator('[data-wf-task]:checked').evaluate_all('(xs)=>xs.map(x=>x.dataset.wfTask)'))==['T1','T2'];page.screenshot(path=str(OUT/'02-norms.png'))
+    dlg.locator('[data-wf-stage="norms"]').click();dlg.locator('[data-wf-mode]').select_option('manual')
+    cat=page.evaluate("LubricaStructureWorkflow.parameterCatalog(LubricaCore.State.getDatabase(),{type:'area',id:'A1'},undefined,true)")
+    group=next(g for g in cat['groups'] if any(r['id']=='T1' for r in g['rows']))
+    assert sorted(r['id'] for r in group['rows'])==['T1','T2'],cat
+    dlg.locator('[data-wf-group]').select_option(value=group['signature'])
+    assert sorted(dlg.locator('[data-wf-task]').evaluate_all('(xs)=>xs.map(x=>x.dataset.wfTask)'))==['T1','T2'],cat
+    assert dlg.locator('[data-wf-task="T3"]').count()==0
+    dlg.locator('[data-wf-select]').click();assert sorted(dlg.locator('[data-wf-task]:checked').evaluate_all('(xs)=>xs.map(x=>x.dataset.wfTask)'))==['T1','T2'];page.screenshot(path=str(OUT/'02-norms.png'))
     page.set_viewport_size({'width':768,'height':900});assert dlg.evaluate('(e)=>e.scrollWidth<=e.clientWidth+2');page.screenshot(path=str(OUT/'03-narrow.png'))
     dlg.locator('menu [data-wf-close]').click();page.evaluate('window.showSaveFilePicker=undefined')
     with page.expect_download() as downloaded:page.evaluate('exportJson({asCopy:true})')

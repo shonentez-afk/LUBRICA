@@ -18,6 +18,28 @@ function stable(d){const a=clone(d);delete a.meta.updatedAt;for(const p of a.lub
 S.activateDatabase(fixture(),'json');let d=S.getDatabase();const before=stable(d),cat=yes(H.parameterCatalog(d,area));assert.equal(cat.rows.length,3,JSON.stringify(cat.rows));assert.equal(cat.groups.find(g=>g.rows.some(r=>r.id==='T1')).rows.length,2);assert.equal(H.previewParameters(d,{...request,ids:['T1','T3']}).ok,false);assert.equal(H.previewParameters(d,{...request,ids:['T1','T4']}).ok,false);assert.equal(H.previewParameters(d,{...request,confirmed:false}).ok,false);assert.equal(H.previewParameters(d,{...request,ids:['T5']}).ok,false);assert.equal(H.previewSaved(d,{type:'equipment',id:'E1'},['T2']).ok,false);
 const saved=yes(H.previewSaved(d,{type:'equipment',id:'E5'},['T5']));assert.equal(saved.summary.filledTasks,1);assert.equal(stable(d),before);B.commit(saved);d=S.getDatabase();assert.equal(d.tasks[4].quantity.calculated,9);assert.equal(d.tasks[4].schedule.calculatedHours,600);assert.equal(d.tasks[4].materialId,'G');assert.equal(d.tasks[0].quantity.calculated,undefined);const stale=yes(H.previewParameters(d,request)),r=yes(H.previewParameters(d,request));assert.equal(r.summary.filledTasks,2);assert.equal(d.tasks[0].quantity.calculated,undefined);B.commit(r);d=S.getDatabase();assert.equal(d.tasks[0].quantity.calculated,8);assert.equal(d.tasks[1].schedule.calculatedHours,500);assert.equal(d.tasks[0].materialId,'G');assert.equal(d.tasks[0].approvalStatus,'review');assert.equal(d.tasks[2].quantity.calculated,undefined);assert.equal(H.previewParameters(d,request).ok,false);assert.throws(()=>B.commit(stale));
 assert.equal(H.previewApproval(d,{type:'equipment',id:'E1'},['T2'],proof).ok,false);const ac=yes(H.previewApproval(d,area,['T1','T2'],{...proof,sourceReference:proof.reference}));F.commit(ac);d=S.getDatabase();assert.equal(d.tasks[0].approvalStatus,'approved');assert.equal(d.tasks[1].approvalStatus,'approved');assert.equal(H.previewRoutes(d,{type:'equipment',id:'E1'}).ok,false);const route=yes(H.previewRoutes(d,area));assert.equal(route.summary.assigned,2);W.LubricaPlantRouteBridge.commit(route);d=S.getDatabase();assert.equal(d.routes.length,1);assert.equal(d.routes[0].status,'draft');assert.equal(d.routes[0].taskIds.length,2);S.activateDatabase(clone(d),'json');d=S.getDatabase();assert.equal(yes(H.previewRoutes(d,area)).summary.assigned,0);assert.equal(H.previewParameters(d,request).ok,false);assert.equal(d.tasks[2].approvalStatus,'review');const report=yes(H.inspect(d,area));assert.equal(report.counts.approved,2);assert.equal(report.counts.unassigned,0);console.log('PASS R9.6 scoped saved norms, explicit exact group, stale plan, acceptance, native drafts and reopen');
+// Reproduce the actual browser asymmetry: opening one legacy point fills
+// catalogue geometry metadata, while the other is still a legacy record.
+{
+ const raw=fixture(),hit=W.LubricaBearings.lookup('UCP212');
+ assert.equal(hit.record.geometryBasis,'insert_inner_ring');
+ Object.assign(raw.lubricationPoints[0].bearing,W.LubricaBearings.geometryDetails(hit.record));
+ S.activateDatabase(raw,'json');let x=S.getDatabase();const prior=stable(x);
+ let cat=yes(H.parameterCatalog(x,area,undefined,true)),g=cat.groups.find(g=>g.rows.some(r=>r.id==='T1'));
+ assert.equal(g.rows.map(r=>r.id).sort().join(','),'T1,T2',JSON.stringify(cat.diagnostics));
+ assert.equal(cat.rows.find(r=>r.id==='T1').geometryBasisSource,'stored');
+ assert.equal(cat.rows.find(r=>r.id==='T2').geometryBasisSource,'exact_builtin_binding');
+ assert.equal(stable(x),prior);assert.equal(x.lubricationPoints[1].bearing.geometryBasis,undefined);
+ B.commit(yes(H.previewSaved(x,area,['T5'])));x=S.getDatabase();cat=yes(H.parameterCatalog(x,area));assert.equal(cat.groups.find(g=>g.rows.some(r=>r.id==='T1')).rows.map(r=>r.id).sort().join(','),'T1,T2');
+ assert.equal(cat.rows.some(r=>r.id==='T3'||r.id==='T5'),false);assert.equal(cat.groups.find(g=>g.rows.some(r=>r.id==='T4')).rows.map(r=>r.id).join(','),'T4');
+ assert.equal(H.previewParameters(x,request).ok,true);
+ const variant=(mutate,excluded=false)=>{const a=clone(raw);mutate(a.lubricationPoints[1]);S.activateDatabase(a,'json');const v=S.getDatabase(),c=yes(H.parameterCatalog(v,area));assert.equal(c.groups.find(g=>g.rows.some(r=>r.id==='T1')).rows.map(r=>r.id).join(','),'T1');assert.equal(H.previewParameters(v,request).ok,false);if(excluded)assert.equal(c.rows.some(r=>r.id==='T2'),false);};
+ variant(p=>{p.bearing.geometryBasis='housing_envelope';},true);
+ variant(p=>{p.bearing.outerRingWidthMm=999;},true);
+ variant(p=>{p.bearing.sourceType='manual';});
+ variant(p=>{p.bearing.catalogId='unknown';});
+}
+console.log('PASS R9.6 catalogue geometry basis is read-only and stable across legacy and hydrated records; conflicting/unbound records cannot join');
 // Existing protected tasks, nonserviceable points and complex schedules cannot
 // be used as if they were blank norms. Chain length distinguishes groups.
 {
