@@ -66,6 +66,10 @@ with sync_playwright() as pw:
         saved=Path(tmp)/'r9-6.json';downloaded.value.save_as(saved);assert len(json.loads(saved.read_text(encoding='utf-8'))['routes'])==1
         page.reload(wait_until='load');page.wait_for_function('window.LubricaBootOK===true');page.locator('#jsonFileInput').set_input_files(str(saved));page.wait_for_function('LubricaCore.State.isDemo()===false');assert page.evaluate("LubricaStructureWorkflow.previewRoutes(LubricaCore.State.getDatabase(),{type:'area',id:'A1'}).summary.assigned===0")
     # Unowned TMC is visible at plant level and in the tree, not assigned to A1.
+    # Reload restores the default map view; explicitly navigate back to Structure.
+    page.set_viewport_size({'width':1440,'height':1000})
+    page.locator('[data-view="structureView"]').click()
+    page.locator('#structureDetail').wait_for(state='visible')
     page.evaluate("LubricaStructure.selectEntity('area','A1')")
     assert page.evaluate("LubricaStructureWorkflow.inspect(LubricaCore.State.getDatabase(),{type:'area',id:'A1'}).tmc.unbound")==0
     assert page.locator('#structureTree [data-type="component"][data-id="ORPHAN"]').count()==1
