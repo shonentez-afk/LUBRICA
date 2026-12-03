@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     page=browser.new_page(viewport={'width':1440,'height':1000},accept_downloads=True);page.set_default_timeout(45000)
     errors=[];page.on('pageerror',lambda e: errors.append(str(e)));page.on('dialog',lambda d:d.accept())
     page.goto((ROOT/'index.html').as_uri(),wait_until='load');page.wait_for_function('window.LubricaBootOK===true')
-    raw=page.evaluate('()=>{const W=window;function fixture(){'+fixture+';return JSON.stringify(fixture());}')
+    raw=page.evaluate('()=>{const W=window;function fixture(){'+fixture+''';const d=fixture();d.materials[0].kind='Пластичная смазка';d.materials[1].kind='Цепное масло';d.materials.push({id:'PASTE',name:'Synthetic mounting paste',kind:'Паста / монтажная смазка',approved:true,status:'active'},{id:'DRY',name:'Synthetic dry lubricant',kind:'Сухая смазка',approved:true,status:'active'},{id:'GEAR',name:'Synthetic gearbox oil',kind:'Редукторное масло',approved:true,status:'active'},{id:'UNAPP',name:'Synthetic unapproved grease',kind:'Пластичная смазка',approved:false,status:'active'},{id:'RETIRED',name:'Synthetic retired grease',kind:'Пластичная смазка',approved:true,status:'retired'});return JSON.stringify(d);}''')
     page.locator('#jsonFileInput').set_input_files({'name':'r9-6-synthetic.json','mimeType':'application/json','buffer':raw.encode()})
     page.wait_for_function('LubricaCore.State.isDemo()===false');page.locator('[data-view="structureView"]').click();page.evaluate("LubricaStructure.selectEntity('area','A1')")
     panel=page.locator('#structureDetail [data-recovery-panel]');dlg=page.locator('#structureRecoveryDialog')
@@ -51,6 +51,7 @@ with sync_playwright() as pw:
     assert sorted(dlg.locator('[data-wf-task]:checked').evaluate_all('(xs)=>xs.map(x=>x.dataset.wfTask)'))==['T1','T2']
     assert dlg.locator('[data-wf-selected]').text_content().strip()=='Выбрано 2'
     def f(k):return dlg.locator('[data-wf-f="'+k+'"]')
+    assert f('material').locator('option').evaluate_all('(xs)=>xs.map(x=>x.value)')==['','G']
     f('quantity').fill('8');f('interval').fill('500');f('unit').select_option('hours');f('material').select_option('G');f('reference').fill('Synthetic checked maintenance drawing');f('reason').fill('Synthetic verified each physical position')
     before=page.evaluate('JSON.stringify(LubricaCore.State.getDatabase())');dlg.locator('[data-wf-preview]').click();page.wait_for_function("document.querySelector('[data-wf-result]').textContent.includes('Подтвердите применимость')");assert dlg.locator('[data-wf-apply]').is_disabled();f('confirmed').check();dlg.locator('[data-wf-preview]').click();page.wait_for_function("!document.querySelector('[data-wf-apply]').disabled")
     assert '8 г' in dlg.locator('[data-wf-result]').inner_text();assert page.evaluate('JSON.stringify(LubricaCore.State.getDatabase())')==before;page.screenshot(path=str(OUT/'01-parameters.png'))

@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     page=browser.new_page(viewport={'width':1440,'height':1000},accept_downloads=True);page.set_default_timeout(45000)
     errors=[];page.on('pageerror',lambda e: errors.append(str(e)));page.on('dialog',lambda d:d.accept())
     page.goto((ROOT/'index.html').as_uri(),wait_until='load');page.wait_for_function('window.LubricaBootOK===true')
-    raw=page.evaluate('()=>{const W=window;function fixture(){'+fixture+''';const d=fixture();
+    raw=page.evaluate('()=>{const W=window;function fixture(){'+fixture+''';const d=fixture();d.materials[0].kind='Пластичная смазка';d.materials[1].kind='Цепное масло';d.materials.push({id:'PASTE',name:'Synthetic mounting paste',kind:'Паста / монтажная смазка',approved:true,status:'active'},{id:'DRY',name:'Synthetic dry lubricant',kind:'Сухая смазка',approved:true,status:'active'},{id:'GEAR',name:'Synthetic gearbox oil',kind:'Редукторное масло',approved:true,status:'active'},{id:'UNAPP',name:'Synthetic unapproved grease',kind:'Пластичная смазка',approved:false,status:'active'},{id:'RETIRED',name:'Synthetic retired grease',kind:'Пластичная смазка',approved:true,status:'retired'});
       for(const p of d.lubricationPoints){p.status='review';p.serviceMode='unknown';p.feedMethod='';p.engineeringSources={};}
       for(const i of [3,4]){const e=d.equipment[i-1],p=d.lubricationPoints[i-1],n=d.nodes[i-1],c=d.components[i-1],rid='ROOT'+i;d.equipment.push({id:rid,name:'Synthetic PP-53736',externalCode:'ROOT-'+i,equipmentType:'other',lineId:e.lineId,areaId:e.areaId,status:'active',machineProfileId:'IZOTEH-PP53736',pp53736Configuration:{createdPointIds:[p.id]}});e.parentEquipmentId=rid;p.machineProfileId='IZOTEH-PP53736';p.machineProfileOriginKey='machine:IZOTEH-PP53736:'+rid+':roller_'+i;p.origin='machine_profile';p.installedComponent={id:c.id,name:c.name};n.machineProfileId='IZOTEH-PP53736';c.candidateCreatedPointIds.push('REMOVED'+i);}
       return JSON.stringify(d);}''')
@@ -32,6 +32,7 @@ with sync_playwright() as pw:
     group=next(g for g in cat['groups'] if any(r['id']=='T1' for r in g['rows']))
     assert sorted(r['id'] for r in group['rows'])==['T1','T2'],cat
     dlg.locator('[data-wf-group]').select_option(value=group['signature'])
+    assert f('material').locator('option').evaluate_all('(xs)=>xs.map(x=>x.value)')==['','G']
     assert sorted(dlg.locator('[data-wf-task]').evaluate_all('(xs)=>xs.map(x=>x.dataset.wfTask)'))==['T1','T2'],cat
     assert dlg.locator('[data-wf-task="T3"]').count()==0
     dlg.locator('[data-wf-select]').click();assert sorted(dlg.locator('[data-wf-task]:checked').evaluate_all('(xs)=>xs.map(x=>x.dataset.wfTask)'))==['T1','T2'];page.screenshot(path=str(OUT/'02-norms.png'))

@@ -5,6 +5,14 @@
 const arr=v=>Array.isArray(v)?v:[],txt=v=>String(v??'').trim(),norm=v=>txt(v).toLowerCase().replace(/\s+/g,' '),by=a=>new Map(arr(a).map(v=>[v.id,v])),positive=v=>txt(v)!==''&&Number.isFinite(Number(v))&&Number(v)>0;
 const B=()=>W.LubricaPlantBatch,A=()=>W.LubricaPlantAcceptance,R=()=>W.LubricaStructureRecovery;
 const blank=v=>v==null||txt(v)==='',fail=e=>({ok:false,errors:[txt(e.message||e)]});
+// R9.8: the native catalogue stores localized material types. Keep one
+// explicit allow-list for the UI and the checked transaction. Do not treat
+// mounting paste, dry lubricant or a dedicated non-chain oil as chain oil.
+function materialAllowed(m,kind){
+ if(!m||m.approved!==true||m.status!=='active')return false;
+ const k=norm(m.kind);
+ return kind==='grease'?['grease','пластичная смазка'].includes(k):kind==='oil'?['oil','цепное масло'].includes(k):false;
+}
 function scopeTasks(d,scope={type:'project'}){
  const types={plant:'plants',line:'lines',area:'areas',equipment:'equipment',node:'nodes',component:'components',lubricationPoint:'lubricationPoints',task:'tasks'};
  if(scope.type!=='project'&&(!types[scope.type]||!arr(d[types[scope.type]]).some(v=>v.id===scope.id)))throw Error('Выбранная ветка не найдена.');
@@ -88,7 +96,7 @@ function prepareParameters(d,request,audit,allow,changes){
  const ts=by(d.tasks),materials=by(d.materials),reference=txt(request.reference),reason=txt(request.reason),group=rows[0];
  if(fields.includes('quantity')&&(!positive(request.quantity.value)||request.quantity.unit!==group.unit))throw Error('Недопустимая доза на одно физическое место.');
  if(fields.includes('interval')&&(!positive(request.interval.value)||!['hours','days','months'].includes(request.interval.unit)||request.interval.unit!=='hours'&&!Number.isInteger(Number(request.interval.value))))throw Error('Введите один подтверждённый простой интервал.');
- if(fields.includes('material')){const mat=materials.get(request.material);if(!mat||mat.status!=='active'||mat.approved!==true||norm(mat.kind)!==group.materialKind)throw Error('Материал не утверждён или не соответствует категории операции.');}
+ if(fields.includes('material')){const mat=materials.get(request.material);if(!materialAllowed(mat,group.materialKind))throw Error('Материал не утверждён или не соответствует категории операции.');}
  for(const row of rows){const t=ts.get(row.id);if(allow.tasks.has(t.id)||fields.some(k=>!row.gaps[k]))throw Error(row.code+' · '+row.pointName+': параметр уже заполнен, защищён или имеется сохранённый расчёт.');
   const n={};if(request.quantity)n.quantity={...request.quantity,sourceReference:reference};if(request.interval)n.interval={...request.interval,sourceReference:reference};if(request.material!=null){n.materialId=request.material;n.materialSource=reference;}
   const changed=B().applyConfirmedNorm(t,n,d);if(!changed.length)throw Error('Нет изменений '+t.id);
@@ -158,5 +166,5 @@ function previewRoutes(d,scope){try{
  if(!['project','line','area'].includes(scope.type))throw Error('Маршруты группируются по целому участку. Выберите линию или участок, чтобы подготовить черновики без расширения области.');
  const allowed=scopeTasks(d,scope),p=W.LubricaPlantRouteBridge.preview(d,{lineId:scope.type==='line'?scope.id:'',areaId:scope.type==='area'?scope.id:'',extendDrafts:false});if(p.ok&&p.groups.some(g=>g.addedTaskIds.some(id=>!allowed.has(id))))throw Error('Состав маршрута выходит за выбранную ветку.');return p;
  }catch(e){return fail(e);}}
-W.LubricaStructureWorkflow=Object.freeze({inspect,scopeTasks,parameterCatalog,prepareParameters,physicalCatalog,preparePhysical,previewPhysical,previewRepair,previewSaved,previewParameters,previewApproval,previewRoutes});
+W.LubricaStructureWorkflow=Object.freeze({inspect,scopeTasks,materialAllowed,parameterCatalog,prepareParameters,physicalCatalog,preparePhysical,previewPhysical,previewRepair,previewSaved,previewParameters,previewApproval,previewRoutes});
 })(window);
