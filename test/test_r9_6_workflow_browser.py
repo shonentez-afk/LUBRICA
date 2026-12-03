@@ -21,11 +21,31 @@ with sync_playwright() as pw:
     panel.locator('[data-wf-open]').click();assert dlg.is_visible();dlg.locator('[data-wf-tmc]').wait_for()
     assert 'A1' in dlg.locator('.dialog-copy').inner_text();dlg.locator('[data-wf-stage="construction"]').click();assert dlg.locator('[data-wf-content] h3').inner_text()=='Подтвердить физическую конструкцию'
     dlg.locator('[data-wf-stage="norms"]').click();assert dlg.locator('[data-wf-task="T5"]').count()==1;assert dlg.locator('[data-wf-task="T3"]').count()==0
+    def catalog_snapshot():
+        return page.evaluate("""() => {
+            const d=LubricaCore.State.getDatabase(),scope={type:'area',id:'A1'},cat=LubricaStructureWorkflow.parameterCatalog(d,scope,undefined,true);
+            return {ok:cat.ok,errors:cat.errors,diagnostics:cat.diagnostics,
+                groups:(cat.groups||[]).map(g=>({signature:g.signature,ids:g.rows.map(r=>r.id)})),
+                records:d.tasks.map(t=>{const p=d.lubricationPoints.find(p=>p.id===t.lubricationPointId),e=d.equipment.find(e=>e.id===p?.equipmentId),c=d.components.find(c=>c.id===p?.componentBinding?.sourceComponentId);return {id:t.id,pointId:p?.id,areaId:e?.areaId,lineId:e?.lineId,equipmentType:e?.equipmentType,component:c?.name,physical:p?.engineeringSources?.physical,feed:p?.feedMethod,serviceMode:p?.serviceMode,mark:p?.bearing?.effectiveDesignation,bearing:p?.bearing,quantity:t.quantity,schedule:t.schedule,materialId:t.materialId,targetMaterialId:p?.targetMaterialId,approvalStatus:t.approvalStatus};})};
+        }""")
+    print('R9.6 BEFORE T5 '+json.dumps(catalog_snapshot(),ensure_ascii=False),flush=True)
     before=page.evaluate('JSON.stringify(LubricaCore.State.getDatabase())');dlg.locator('[data-wf-task="T5"]').check();dlg.locator('[data-wf-preview]').click();page.wait_for_function("!document.querySelector('[data-wf-apply]').disabled")
     assert '600' in dlg.locator('[data-wf-result]').inner_text();assert page.evaluate('JSON.stringify(LubricaCore.State.getDatabase())')==before
     dlg.locator('[data-wf-apply]').click();page.wait_for_function("LubricaCore.State.getDatabase().tasks.find(t=>t.id==='T5').quantity.calculated===9");dlg.locator('[data-wf-mode]').wait_for()
-    dlg.locator('[data-wf-mode]').select_option('manual');g=dlg.locator('[data-wf-group]');g.select_option(value=page.evaluate("LubricaStructureWorkflow.parameterCatalog(LubricaCore.State.getDatabase(),{type:'area',id:'A1'}).groups.find(g=>g.rows.some(r=>r.id==='T1')).signature"))
-    assert dlg.locator('[data-wf-task="T3"]').count()==0;assert sorted(dlg.locator('[data-wf-task]').evaluate_all('(xs)=>xs.map(x=>x.dataset.wfTask)'))==['T1','T2'];dlg.locator('[data-wf-select]').click();assert sorted(dlg.locator('[data-wf-task]:checked').evaluate_all('(xs)=>xs.map(x=>x.dataset.wfTask)'))==['T1','T2'];assert dlg.locator('[data-wf-selected]').text_content().strip()=='Выбрано 2'
+    after=catalog_snapshot();print('R9.6 AFTER T5 '+json.dumps(after,ensure_ascii=False),flush=True)
+    assert after['ok'],after
+    chosen=next(g for g in after['groups'] if 'T1' in g['ids'])
+    dlg.locator('[data-wf-mode]').select_option('manual');g=dlg.locator('[data-wf-group]');g.select_option(value=chosen['signature'])
+    actual=sorted(dlg.locator('[data-wf-task]').evaluate_all('(xs)=>xs.map(x=>x.dataset.wfTask)'))
+    ui={'signature':g.input_value(),'ids':actual,'options':g.locator('option').evaluate_all('(xs)=>xs.map(x=>({value:x.value,text:x.textContent}))')}
+    print('R9.6 UI GROUP '+json.dumps(ui,ensure_ascii=False),flush=True)
+    assert 'T3' not in actual,ui
+    assert ui['signature']==chosen['signature'],(ui,chosen)
+    assert actual==sorted(chosen['ids']),(ui,chosen)
+    assert actual==['T1','T2'],(ui,chosen,after['diagnostics'])
+    dlg.locator('[data-wf-select]').click()
+    assert sorted(dlg.locator('[data-wf-task]:checked').evaluate_all('(xs)=>xs.map(x=>x.dataset.wfTask)'))==['T1','T2']
+    assert dlg.locator('[data-wf-selected]').text_content().strip()=='Выбрано 2'
     def f(k):return dlg.locator('[data-wf-f="'+k+'"]')
     f('quantity').fill('8');f('interval').fill('500');f('unit').select_option('hours');f('material').select_option('G');f('reference').fill('Synthetic checked maintenance drawing');f('reason').fill('Synthetic verified each physical position')
     before=page.evaluate('JSON.stringify(LubricaCore.State.getDatabase())');dlg.locator('[data-wf-preview]').click();page.wait_for_function("document.querySelector('[data-wf-result]').textContent.includes('Подтвердите применимость')");assert dlg.locator('[data-wf-apply]').is_disabled();f('confirmed').check();dlg.locator('[data-wf-preview]').click();page.wait_for_function("!document.querySelector('[data-wf-apply]').disabled")

@@ -39,15 +39,22 @@ function missing(d,p,t){
  const material=[t.materialId,t.materialName,legacy.material].every(blank)&&blank(p.targetMaterialId)&&blank(p.currentMaterialId)&&blank(p.oemMaterial);
  return{quantity,interval,material};
 }
-function parameterCatalog(d,scope={type:'project'},audit){
+function parameterCatalog(d,scope={type:'project'},audit,explain=false){
  try{
  const allowed=scopeTasks(d,scope),points=by(d.lubricationPoints),eq=by(d.equipment),parts=by(d.components),protectedSet=B().protectedIds(d),a=audit||W.LubricaPlantCompletion.audit(d);if(!a.ok)return a;
- const conflicts=new Set(a.rows.filter(r=>['conflict','out_of_scope'].includes(r.status)).flatMap(r=>r.pointIds||[])),groups=new Map(),rows=[];
- for(const t of d.tasks){if(!allowed.has(t.id)||protectedSet.tasks.has(t.id)||protectedSet.points.has(t.lubricationPointId))continue;const p=points.get(t.lubricationPointId),e=eq.get(p?.equipmentId),c=parts.get(p?.componentBinding?.sourceComponentId);if(!p||!e||conflicts.has(p.id))continue;
- const id=manualIdentity(d,p,t,e,c);if(!id)continue;const gaps=missing(d,p,t);if(!Object.values(gaps).some(Boolean))continue;
+ const conflicts=new Set(a.rows.filter(r=>['conflict','out_of_scope'].includes(r.status)).flatMap(r=>r.pointIds||[])),groups=new Map(),rows=[],diagnostics=[];
+ const note=(t,reason,detail={})=>{if(explain)diagnostics.push({id:t.id,pointId:t.lubricationPointId,reason,...detail});};
+ for(const t of d.tasks){
+ if(!allowed.has(t.id)){note(t,'outside_scope');continue;}
+ if(protectedSet.tasks.has(t.id)||protectedSet.points.has(t.lubricationPointId)){note(t,'protected_record');continue;}
+ const p=points.get(t.lubricationPointId),e=eq.get(p?.equipmentId),c=parts.get(p?.componentBinding?.sourceComponentId);
+ if(!p||!e||conflicts.has(p.id)){note(t,!p||!e?'missing_point_or_equipment':'conflict');continue;}
+ const id=manualIdentity(d,p,t,e,c);if(!id){note(t,'manual_identity_rejected');continue;}
+ const gaps=missing(d,p,t);if(!Object.values(gaps).some(Boolean)){note(t,'no_missing_fields',{signature:id.signature,gaps});continue;}
  const row={id:t.id,pointId:p.id,equipmentId:e.id,code:e.externalCode||e.id,equipmentName:e.name,pointName:p.name,location:p.location||p.positionLabel||'',...id,gaps};rows.push(row);if(!groups.has(id.signature))groups.set(id.signature,{...id,rows:[]});groups.get(id.signature).rows.push(row);
+ note(t,'eligible_missing_fields',{signature:id.signature,gaps});
  }
- return{ok:true,rows,groups:[...groups.values()].sort((a,b)=>b.rows.length-a.rows.length||a.label.localeCompare(b.label))};
+ return{ok:true,rows,groups:[...groups.values()].sort((a,b)=>b.rows.length-a.rows.length||a.label.localeCompare(b.label)),...(explain?{diagnostics}:{})};
  }catch(e){return fail(e);}
 }
 function prepareParameters(d,request,audit,allow,changes){
