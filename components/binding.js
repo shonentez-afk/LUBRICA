@@ -21,6 +21,7 @@ const libraryCategoryMap=Object.freeze({
   wire_rope:'wire_rope',
   oil_system:'oil_system',
   central_point:'central_point',
+  automatic_lubricator:'automatic_lubricator',
   other:'other'
 });
 function libraryCategory(pointCategory){return libraryCategoryMap[pointCategory]||pointCategory||'other'}
@@ -166,6 +167,7 @@ function resolveStructuredGearbox(text,C){
 function resolve(text,pointCategory){
   const category=libraryCategory(pointCategory),C=global.LubricaComponents;
   if(!C)return {status:'unmatched',category,entry:null,confidence:0};
+  if(category==='automatic_lubricator'){const e=global.LubricaAutomaticLubricator?.lookup(text);return e?{status:'matched',category,entry:e,confidence:1,reason:'SKF LAGD: точное исполнение',guarded:true}:{status:'unmatched',category,entry:null,confidence:0,reason:'Требуется точная маркировка LAGD',guarded:true};}
   if(category==='gearbox_oil'){
     const structured=resolveStructuredGearbox(text,C);
     if(structured)return structured;
@@ -320,9 +322,9 @@ function setLibraryEntry(point,entryId,{actual=false}={}){
   if(effective)applyTechnical(point,effective);
   return effective;
 }
-function ensurePointTechnical(point){
+function ensurePointTechnical(point,database=null){
   if(!point)return null;
-  if(point.category==='gearbox_oil'&&gearboxBindingNeedsRefresh(point))clearStaleAutomaticGearboxLink(point,db());
+  if(point.category==='gearbox_oil'&&gearboxBindingNeedsRefresh(point))clearStaleAutomaticGearboxLink(point,database||db());
   const binding=point.componentBinding||{};
   const category=binding.libraryCategory||libraryCategory(point.category);
   const id=binding.actualLibraryEntryId||binding.libraryEntryId||point.bearing?.catalogId||null;
@@ -481,7 +483,7 @@ function reconcileDatabase(database=null){
       point.componentBinding.matchStatus='matched';
       point.componentBinding.matchConfidence=1;
     }
-    ensurePointTechnical(point);
+    ensurePointTechnical(point,d);
     if(point.category==='gearbox_oil'){reconcilePP53736R77DrawingHint(point,d);reconcilePP53736MachineInterval(point,d);}
     if(point.category==='gearbox_oil'&&point.gearboxOil?.calculation?._fillRevisionMigrationPending){
       const calc=point.gearboxOil.calculation;

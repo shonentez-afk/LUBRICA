@@ -32,6 +32,21 @@
     notify('update');
     return Core.Database.toLegacy(database);
   }
+  // R9: check the fully normalized detached candidate before replacing the live database.
+  function applyCheckedDatabase(next,expectedSnapshot,validate){
+    if(mode!=='work'||!database||JSON.stringify(database)!==expectedSnapshot)throw new Error('Рабочая база изменилась после предпросмотра.');
+    if(typeof validate!=='function')throw new Error('Отсутствует проверка транзакции.');
+    const prepared=Core.Database.normalize(next);
+    global.LubricaComponentBinding?.reconcileDatabase?.(prepared);
+    const result=validate(database,prepared);
+    if(!result?.ok)throw new Error((result?.issues||['Проверка транзакции не пройдена.']).join('; '));
+    if(JSON.stringify(database)!==expectedSnapshot)throw new Error('Исходная база изменилась во время подготовки.');
+    const legacy=Core.Database.toLegacy(prepared);
+    database=prepared;
+    try{Core.Storage.saveRecovery(database,'r9-checked-transaction')}catch(e){console.warn('Recovery save failed',e);global.LubricaApp?.showToast?.('Пакет применён в памяти. Сохраните JSON вручную.','warn');}
+    notify('update');
+    return legacy;
+  }
   function activateDatabase(db,newSource='json'){
     database=Core.Database.normalize(db);
     mode='work';source=newSource||'work';
@@ -50,5 +65,5 @@
   function getSource(){return source}
   function isDemo(){return mode!=='work'}
   function hasRecovery(){return Core.Storage.hasRecovery()}
-  Core.State={loadLegacy,startDemo,saveLegacy,toDatabase,setDatabase,activateDatabase,restoreRecovery,getDatabase,getMode,getSource,isDemo,hasRecovery};
+  Core.State={loadLegacy,startDemo,saveLegacy,toDatabase,setDatabase,applyCheckedDatabase,activateDatabase,restoreRecovery,getDatabase,getMode,getSource,isDemo,hasRecovery};
 })(window);

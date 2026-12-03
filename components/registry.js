@@ -17,6 +17,7 @@ const categories=[
  ['wire_rope','Стальные канаты'],
  ['oil_system','Масляные системы'],
  ['central_point','Централизованные системы смазки'],
+ ['automatic_lubricator','Одноточечные автоматические лубрикаторы'],
  ['other','Прочие элементы']
 ];
 const defs=new Map(categories.map(([id,title])=>[id,{id,title}]));

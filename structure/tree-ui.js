@@ -138,6 +138,10 @@ const T=global.LubricaStructureTree=global.LubricaStructureTree||{};
     }
     const orphanLines=linesByPlant.get('NO_PLANT')||[];
     for(const line of orphanLines){const block=renderLine(line,0);if(!q||block.toLowerCase().includes(q))html+=`<div class="structure-branch">${block}</div>`;}
+    const knownEquipment=new Set(d.equipment.map(e=>String(e.id)));
+    const unbound=(d.components||[]).filter(c=>!knownEquipment.has(String(c.equipmentId??'')));
+    const missing=unbound.filter(c=>!q||[c.id,c.name,c.externalCode,c.equipmentId,'без привязки к оборудованию'].join(' ').toLowerCase().includes(q));
+    if(missing.length)html+=`<div class="structure-branch"><div class="recovery-note"><b>ТМЦ без привязки к оборудованию (${missing.length} из ${unbound.length})</b><small>Проверить владельца по исходным данным. Не создавать точки.</small></div>${missing.map(c=>row('component',c,0,'Конфликт связей · оборудование не найдено',c.externalCode||c.id)).join('')}</div>`;
     if(!html)html='<div class="structure-empty"><b>Структура пока пустая</b><span>Нажмите «Добавить» и создайте завод. После этого добавляйте линии.</span></div>';
     root.innerHTML=html;
     root.querySelectorAll('.structure-row').forEach(b=>b.onclick=()=>{C.selected={type:b.dataset.type,id:b.dataset.id};renderTree(d);global.LubricaStructureDetail?.render?.(d)});

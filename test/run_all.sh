@@ -139,6 +139,22 @@ echo '[R8 LIVE PLANNING]'; run_test node test/test_route_r8_live_planning.js
 echo '[R8.1 UNIFIED SCHEDULE]'; run_test node test/test_route_r81_unified_schedule.js
 echo '[R8.2 CORE AUDIT AND ROUTE SETTINGS]'; run_test node test/test_route_r82_audit.js
 echo '[JSON FILE SAVE SERIALIZATION]'; run_test node test/test_json_autosave_queue.js
+echo '[R9.1 COMPLETE SOURCE INVENTORY]'; run_test node test/test_r9_plant_completion.js
+echo '[R9 BATCH CONSTRUCTOR TRANSACTION]'; run_test node test/test_r9_plant_batch.js
+echo '[R9 SECOND PASS OEM, ANALOGS, ROUTE BRIDGE]'; run_test node test/test_r9_pass2.js
+echo '[R9 THIRD PASS CLASSIFICATION, FAN, MOTOR, PROFILES]'; run_test node test/test_r9_pass3.js
+echo '[R9 FOURTH PASS SPECIAL SYSTEMS AND GROUP CONFIRMATION]'; run_test node test/test_r9_pass4.js
+echo '[R9 FIFTH PASS ENGINEERING ACCEPTANCE AND PP53736 LINK SAFETY]'; run_test node test/test_r9_pass5.js
+echo '[R9 SIXTH PASS COMPLEX CADENCE SAFETY AND DEADLINE REGISTER]'; run_test node test/test_r9_pass6.js
+echo '[R9 SEVENTH PASS COMPLEX EXECUTION AND PP53736 CADENCE REGRESSION]'; run_test node test/test_r9_pass7.js
+echo '[R9 EIGHTH PASS INTEGRATION, PPR MIGRATION AND RECOVERY]'; run_test node test/test_r9_pass8.js
+echo '[R9.2 PHYSICAL GROUPS AND MISSING TMC]'; run_test node test/test_r9_2_structure_recovery.js
+echo '[R9.2 VERIFIED BATCH STRUCTURE AND ATOMIC MACHINE ROLLBACK]'; run_test node test/test_r9_2_batch_recovery.js
+echo '[R9.3 SPECIALIST RECOVERY, OEM PROFILES AND ATOMIC TRANSACTIONS]'; run_test node test/test_r9_3_special_recovery.js
+echo '[R9.4 SYSTEMS, CENTRAL SUPPLY AND SCOPED COMPLETENESS]'; run_test node test/test_r9_4_systems_recovery.js
+echo '[R9.5 SCOPED TMC AND SINGLE POINT LUBRICATORS]'; run_test node test/test_r9_5_tmc_recovery.js
+echo '[R9.6 UNIFIED WORKFLOW AND CHECKED MISSING PARAMETERS]'; run_test node test/test_r9_6_workflow.js
+echo '[R9.7 EXISTING PHYSICAL POINTS AND SCOPED PP-53736 REPAIR]'; run_test node test/test_r9_7_physical.js
 if [ "$failures" -ne 0 ]; then
   printf 'REGRESSION FAILED: %s test commands failed\n' "$failures" >&2
   exit 1

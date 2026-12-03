@@ -323,6 +323,7 @@ function render(view){
   if(qNext)qNext.onclick=()=>{host.dataset.qaCandidatePage=String(Math.min(qPages-1,qPage+1));draw()};
   installCandidateDecisionUI(view,host,report);
   global.LubricaTaskReadinessUI?.render?.(host.querySelector('#qaTaskCompletionPanel'),report.taskCompletion,openIssue);
+  global.LubricaPlantCompletionUI?.installControl?.(host,report);
   host.querySelector('[data-qa-refresh]').onclick=()=>render(view);
   host.querySelector('[data-qa-export]').onclick=()=>download('LUBRICA_Контроль_программы_смазки.csv',csv(report));
   host.querySelectorAll('[data-qa-open]').forEach(b=>b.onclick=()=>{const x=report.issues.find(i=>i.id===b.dataset.qaOpen);if(x)openIssue(x)});

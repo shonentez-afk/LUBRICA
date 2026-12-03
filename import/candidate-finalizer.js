@@ -395,6 +395,7 @@ function open(source,id,decisionContext=null,subtypeOverride=null){
     global.LubricaApp?.showToast('Не найдено оборудование для кандидата','error');
     return;
   }
+  if(source==='component'&&global.LubricaAutomaticLubricator?.isLagd(record.name)){global.LubricaTmcRecoveryUI?.openLubricator?.(record.id,{type:'component',id:record.id});return;}
   const equipmentType=source==='equipment'?record.maintenanceEquipmentType:record.candidateEquipmentType;
   // 1.0.28.7: both the fan position candidate and its physical Fan Asset component
   // must enter the same Fan Bearing Arrangement Engine. The legacy candidate

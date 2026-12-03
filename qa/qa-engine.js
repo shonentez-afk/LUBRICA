@@ -14,12 +14,12 @@ function num(v){if(v===null||v===undefined||clean(v)==='')return null;const n=Nu
 function arr(x){return Array.isArray(x)?x:[]}
 function mapBy(a){return new Map(arr(a).map(x=>[String(x.id),x]))}
 function approved(t){return ['approved','ready'].includes(clean(t?.approvalStatus).toLowerCase())||t?.verified===true}
-function taskInterval(t){return clean(t?.schedule?.legacyText)||clean(t?.schedule?.interval)||clean(t?.interval)||clean(t?.legacy?.interval)}
+function taskInterval(t){return global.LubricaRouteAutoGrouping?.executableSpec?.(t)?.label||clean(t?.schedule?.legacyText)||clean(t?.schedule?.interval)||clean(t?.interval)||clean(t?.legacy?.interval)}
 function taskQty(t){return t?.quantity?.approved??t?.approvedQuantity??t?.quantityApproved??t?.legacy?.qty??null}
 function taskUnit(t){return clean(t?.quantity?.unit)||clean(t?.unit)||clean(t?.legacy?.measure)}
 function taskQuantitySource(t){return clean(t?.quantity?.source)||clean(t?.quantitySource)||clean(t?.engineeringSources?.quantity)||clean(t?.legacy?.quantitySource)}
 function taskIntervalSource(t){return clean(t?.schedule?.source)||clean(t?.intervalSource)||clean(t?.engineeringSources?.interval)||clean(t?.legacy?.intervalSource)}
-function operationNeedsMaterial(t){return !MATERIAL_FREE_OPS.has(clean(t?.operation))}
+function operationNeedsMaterial(t){const c=global.LubricaStructureContext?.activityCatalog?.[clean(t?.activityType)];return c&&clean(t?.activityType)!=='custom'?c.needsMaterial===true:clean(t?.activityType)!=='lubricant_supply_check'&&!MATERIAL_FREE_OPS.has(clean(t?.operation))}
 function effectiveMaterialId(t,lp){
  if(clean(t?.materialMode)==='none')return '';
  if(clean(t?.materialMode)==='explicit')return clean(t?.materialId);
@@ -114,8 +114,9 @@ function audit(database=db()){
          check('structure',has(e.areaId),issue('EQUIPMENT_AREA_MISSING','structure','error','equipment',e.id,'Оборудование без участка',`${e.name||e.id}: не назначен участок.`,'Открыть структуру'))}
    const binding=p.componentBinding||{},bindingId=clean(binding.actualLibraryEntryId||binding.libraryEntryId);
    check('structure',!!bindingId,issue('COMPONENT_LIBRARY_UNBOUND','structure','warn','point',p.id,'Компонент не связан со Справочником',`Точка ${p.legacyId||p.id}: нет привязки компонента к инженерному Справочнику.`,'Открыть точку'));
-   if(bindingId&&libraryIds.size)check('structure',libraryIds.has(bindingId),issue('COMPONENT_LIBRARY_ENTRY_MISSING','structure','error','point',p.id,'Привязка к Справочнику потеряна',`Точка ${p.legacyId||p.id}: запись ${bindingId} отсутствует в Справочнике.`,'Открыть точку'));
+   if(bindingId&&libraryIds.size)check('structure',(libraryIds.has(bindingId)||(p.category==='automatic_lubricator'&&global.LubricaAutomaticLubricator?.lookup(p.automaticLubricator?.designation)?.id===bindingId)),issue('COMPONENT_LIBRARY_ENTRY_MISSING','structure','error','point',p.id,'Привязка к Справочнику потеряна',`Точка ${p.legacyId||p.id}: запись ${bindingId} отсутствует в Справочнике.`,'Открыть точку'));
  }
+ for(const x of global.LubricaTmcRecovery?.auditLubricators?.(d)||[])check('structure',false,issue('AUTO_LUBRICATOR_REVIEW','structure','blocker',x.entityType,x.id,'Проверить одноточечную подачу',x.message,'Открыть структуру'));
  // Duplicate physical point detection must use a physical origin key, not a catalogue/library entry id.
  // Many independent points may legitimately use the same UCP212/UC216/etc. library entry.
  const originGroups=new Map();
@@ -205,6 +206,7 @@ function audit(database=db()){
    }
  }
  const approvedTasks=Array.from(tasks.values()).filter(approved);
+   for(const t of approvedTasks){const complex=global.LubricaRouteAutoGrouping?.complexCadence?.(t);if(complex&&!global.LubricaRouteAutoGrouping.executableSpec(t,complex))check('routes',false,issue('COMPLEX_CADENCE_REVIEW','routes','warn','task',t.id,'\u0421\u043b\u043e\u0436\u043d\u044b\u0439 \u0440\u0435\u0433\u043b\u0430\u043c\u0435\u043d\u0442',t.id+': '+global.LubricaRouteAutoGrouping.scheduleFor(t).message,'\u041e\u0442\u043a\u0440\u044b\u0442\u044c \u043c\u0435\u0440\u043e\u043f\u0440\u0438\u044f\u0442\u0438\u0435'));}
  if(activeRoutes.length===0){
    if(approvedTasks.length)check('routes',false,issue('ROUTES_NOT_CREATED','routes','warn','route','routes','Текущие маршруты ещё не созданы',`Есть ${approvedTasks.length} утверждённых мероприятий, но нет ни одного текущего маршрута. После формирования маршрутов контроль проверит покрытие каждого мероприятия.`,'Открыть маршруты'));
  }else{

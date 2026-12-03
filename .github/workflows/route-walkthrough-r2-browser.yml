@@ -1,11 +1,64 @@
-name: LUBRICA Routes R2–R8.2 Chromium UX and file origin
+name: LUBRICA R9 Chromium UX and Extracted ZIP
 
 on:
   pull_request:
     branches:
       - feature/stage5b-conveyor-families-20261105
+      - feature/route-safety-ux-20261119
       - main
     paths:
+      - 'qa/plant-completion*.js'
+      - 'qa/plant-batch*.js'
+      - 'test/test_r9_plant_batch.js'
+      - 'test/test_r9_pass2.js'
+      - 'test/test_r9_pass3.js'
+      - 'qa/plant-special*.js'
+      - 'test/test_r9_pass4.js'
+      - 'qa/plant-acceptance*.js'
+      - 'test/test_r9_pass5.js'
+      - 'routes/route-complex-cadence*.js'
+      - 'test/test_r9_pass6.js'
+      - 'test/test_r9_pass7.js'
+      - 'test/test_r9_pass7_browser.py'
+      - 'test/test_r9_clean_package_browser.py'
+      - 'test/test_r9_1_native_workflow_browser.py'
+      - 'structure/**'
+      - 'test/test_r9_2_structure_recovery.js'
+      - 'test/test_r9_2_batch_recovery.js'
+      - 'test/test_r9_2_structure_browser.py'
+      - 'test/test_r9_3_special_recovery.js'
+      - 'test/test_r9_3_special_browser.py'
+      - 'test/test_r9_4_systems_recovery.js'
+      - 'test/test_r9_4_systems_browser.py'
+      - 'test/test_r9_5_tmc_recovery.js'
+      - 'test/test_r9_5_tmc_browser.py'
+      - 'test/test_r9_6_workflow.js'
+      - 'test/test_r9_6_workflow_browser.py'
+      - 'test/test_r9_7_physical.js'
+      - 'test/test_r9_7_physical_browser.py'
+      - 'qa/plant-completion-ui.js'
+      - 'ui/checks-settings.js'
+      - 'ui/user-guide.js'
+      - 'tools/build_r9_clean_package.py'
+      - 'data/demo-data.js'
+      - 'manifest.json'
+      - 'test/test_r9_pass6_browser.py'
+      - 'test/test_r9_pass5_browser.py'
+      - 'machines/izoteh-pp53736-arrangement.js'
+      - 'js/runtime.js'
+      - 'test/test_r9_pass4_browser.py'
+      - 'qa/engineering-decisions.js'
+      - 'qa/task-readiness.js'
+      - 'qa/qa-engine.js'
+      - 'calculations/simple-service-adapters.js'
+      - 'oscillating/oscillating-linkage-arrangement.js'
+      - 'qa/plant-route-bridge*.js'
+      - 'core/state.js'
+      - 'components/binding.js'
+      - 'rotating/rotating-arrangement.js'
+      - 'machines/saw-cut-arrangement.js'
+      - 'import/candidates.js'
+      - 'test/test_r9_plant_completion.js'
       - 'bearings/**'
       - 'lubrication/task-editor.js'
       - 'components/bearing-adapter.js'
@@ -43,7 +96,7 @@ permissions:
 jobs:
   chromium:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -61,11 +114,29 @@ jobs:
           python test/test_route_workload_r4_browser.py
           python test/test_route_automation_r5_browser.py
           python test/test_route_r6_file_browser.py
+          python test/test_r9_pass4_browser.py
+          python test/test_r9_pass5_browser.py
+          python test/test_r9_pass6_browser.py
+          python test/test_r9_pass7_browser.py
+          python test/test_r9_1_native_workflow_browser.py
+          python test/test_r9_2_structure_browser.py
+          python test/test_r9_3_special_browser.py
+          python test/test_r9_4_systems_browser.py
+          python test/test_r9_5_tmc_browser.py
+          python test/test_r9_6_workflow_browser.py
+          python test/test_r9_7_physical_browser.py
+      - name: Real extracted clean ZIP smoke test
+        run: |
+          # Regression tests can generate tracked reports; never package their working tree.
+          git status --short --untracked-files=no
+          git worktree add --detach "$RUNNER_TEMP/r9-clean-source" HEAD
+          python "$RUNNER_TEMP/r9-clean-source/tools/build_r9_clean_package.py" --out "$RUNNER_TEMP/r9-package"
+          python "$RUNNER_TEMP/r9-clean-source/test/test_r9_clean_package_browser.py" "$RUNNER_TEMP/r9-package/LUBRICA_1_0_34_8_R9_7_RC1.zip"
       - name: Export screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: LUBRICA_ROUTES_R8_2_CHROMIUM_SCREENSHOTS
+          name: LUBRICA_R9_7_CHROMIUM_SCREENSHOTS
           path: |
             test-artifacts/routes-r2/*.png
             test-artifacts/routes-r3a/*.png
@@ -73,5 +144,12 @@ jobs:
             test-artifacts/routes-r4/*.png
             test-artifacts/routes-r5/*.png
             test-artifacts/routes-r6/*.png
+            test-artifacts/r9-1-native/*.png
+            test-artifacts/r9-2-structure/*.png
+            test-artifacts/r9-3-special/*.png
+            test-artifacts/r9-4-systems/*.png
+            test-artifacts/r9-5-tmc/*.png
+            test-artifacts/r9-6-workflow/*.png
+            test-artifacts/r9-7-physical/*.png
           if-no-files-found: warn
           retention-days: 30

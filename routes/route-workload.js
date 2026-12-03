@@ -164,6 +164,9 @@
   const dates=arr(item?.dueEntries).map(x=>day(x.dueDate)).filter(Boolean).sort();
   return dates[0]||day(item?.plannedDate);
  }
+ // Late PPR recovery is a recorded administrative exception, not an extension
+ // of the OEM deadline, even when plannedDate was clamped to today.
+ function complexLate(item,date,d){return pprOnly(item,d)&&arr(item?.dueEntries).some(e=>e.kind==='complex'&&day(e.dueDate)&&date>day(e.dueDate));}
  function states(d){
   const runs=new Map(),byPlan=new Map();
   for(const r of arr(d?.checklistRuns)){runs.set(String(r.id),r);if(r.plannedItemId){const old=byPlan.get(String(r.plannedItemId));if(!old||old.status!=='in_progress')byPlan.set(String(r.plannedItemId),r)}}
@@ -252,7 +255,7 @@
    let slot=null;const candidates=[];
    if(row.minutes!=null&&earliest<=latest){
     for(const b of L.days){
-     if(b.date<earliest||b.date>latest||!b.working||b.unknownJobs.length||!allowedWindow(item,b.date,d))continue;
+     if(b.date<earliest||b.date>latest||!b.working||b.unknownJobs.length||!allowedWindow(item,b.date,d)||complexLate(item,b.date,d)&&!allowDelay)continue;
      for(const s of b.slots)if(fitJob(s,[...s.jobs,...s.proposedJobs],item,row.minutes))candidates.push(s);
     }
     const balance=global.LubricaRouteAutomation?.config(d).balance===true;
@@ -262,12 +265,12 @@
    }
    if(!slot){
     const next=pprOnly(item,d)?nextPpr(lineFor(item,d),earliest,d):'';
-    const why=row.minutes==null?'Не подтверждена длительность':pprOnly(item,d)&&!next?'Не задана дата ППР линии':pprOnly(item,d)&&next>latest?'Ближайший ППР '+next+' вне допустимого срока; требуется согласованный перенос':earliest>latest?'Нужен разрешённый перенос':row.minutes>Math.max(...L.settings.shifts.map(s=>s.legacyAggregate?s.minutes:s.minutesPerWorker))?'Задание длиннее доступного времени одного смазчика; требуется отдельное решение':pprOnly(item,d)?'Нет свободной смены на ППР своей линии':'Нет свободной смены в разрешённом диапазоне';
+    const why=row.minutes==null?'Не подтверждена длительность':complexLate(item,earliest,d)&&!allowDelay?'Просроченный сложный регламент: требуется явное согласование выполнения в ППР с причиной':pprOnly(item,d)&&!next?'Не задана дата ППР линии':pprOnly(item,d)&&next>latest?'Ближайший ППР '+next+' вне допустимого срока; требуется согласованный перенос':earliest>latest?'Нужен разрешённый перенос':row.minutes>Math.max(...L.settings.shifts.map(s=>s.legacyAggregate?s.minutes:s.minutesPerWorker))?'Задание длиннее доступного времени одного смазчика; требуется отдельное решение':pprOnly(item,d)?'Нет свободной смены на ППР своей линии':'Нет свободной смены в разрешённом диапазоне';
     remaining.push({id:item.id,routeName:item.routeName||item.routeId,plannedDate:base,minutes:row.minutes,nextPpr:next,reason:why});continue
    }
    slot.minutes+=row.minutes;slot.proposedMinutes.push(row.minutes);slot.proposedJobs.push({item,minutes:row.minutes});
-   const delayed=slot.date>base;
-   proposals.push({id:item.id,routeName:item.routeName||item.routeId,plannedDate:base,technicalDate:technicalDate(item),date:slot.date,shiftId:slot.shiftId,minutes:row.minutes,delayDays:distance(base,slot.date),reason:delayed?reason:slot.date<base?'Досрочное обслуживание в согласованном окне':'Распределение в исходный день',pprOnly:pprOnly(item,d)});
+   const late=complexLate(item,slot.date,d),delayed=slot.date>base||late;
+   proposals.push({id:item.id,routeName:item.routeName||item.routeId,plannedDate:base,technicalDate:technicalDate(item),date:slot.date,shiftId:slot.shiftId,minutes:row.minutes,delayDays:distance(late?technicalDate(item):base,slot.date),reason:delayed?reason:slot.date<base?'Досрочное обслуживание в согласованном окне':'Распределение в исходный день',pprOnly:pprOnly(item,d),...(late?{complexLate:true}:{})});
   }
   const fingerprint=states(d).map(x=>[x.item.id,x.status,x.fixed,x.item.plannedDate,x.minutes,x.a,x.run?.date,x.run?.shift,technicalDate(x.item),lineFor(x.item,d),pprOnly(x.item,d),earliestDate(x.item,d)]);
   const token=JSON.stringify([L.settings,L.startDate,L.endDate,allowDelay,reason,current,fingerprint,proposals,remaining]);
@@ -296,8 +299,8 @@
  }
  function writeAssignment(item,to,reason){
   const old=assignment(item),at=new Date().toISOString();
-  const next=to?{date:to.date,shiftId:to.shiftId,reason,assignedAt:at}:null;
-  if(old?.date===next?.date&&old?.shiftId===next?.shiftId)return false;
+  const next=to?{date:to.date,shiftId:to.shiftId,reason,assignedAt:at,...(to.complexLate===true?{complexLateConfirmed:true}:{})}:null;
+  if(old?.date===next?.date&&old?.shiftId===next?.shiftId&&old?.complexLateConfirmed===next?.complexLateConfirmed)return false;
   item.workAssignment=next;
   item.workAssignmentHistory=[...arr(item.workAssignmentHistory),{from:old?clone(old):null,to:next?clone(next):null,reason,at}];
   item.updatedAt=at;
@@ -321,7 +324,7 @@
    if(!date||date<today()||date<earliestDate(row.item,d))return fail('WORK_DATE_INVALID','Дата в прошлом или раньше согласованного окна');
    if(!row.minutes)return fail('JOB_MINUTES_INVALID','Не подтверждена длительность задания');
    if(!allowedWindow(row.item,date,d))return fail('PPR_CONFLICT','Выберите дату ППР своей линии: '+(nextPpr(lineFor(row.item,d),date,d)||'дата не задана'));
-   if(row.a?.date===date&&row.a?.shiftId===shiftId)return{ok:true,updated:0};
+   if(row.a?.date===date&&row.a?.shiftId===shiftId&&(!complexLate(row.item,date,d)||row.a.complexLateConfirmed===true))return{ok:true,updated:0};
    const L=load({startDate:date,endDate:date},d);if(!L.ok)return L;
    const b=L.days[0],slot=b.slots.find(x=>x.shiftId===shiftId);
    if(!slot||!b.working)return fail('SHIFT_UNAVAILABLE','Смена не работает в выбранный день');
@@ -330,9 +333,9 @@
    const occupied=slot.jobs.filter(x=>String(x.item.id)!==String(id));
    if(!fitJob(slot,occupied,row.item,row.minutes))return fail('SHIFT_OVERLOADED','Недостаточно свободного времени одного смазчика или всей смены');
   }
-  if((clear||row.a||date!==row.item.plannedDate)&&!reason)return fail('REASON_REQUIRED','Укажите причину переноса или снятия назначения');
+  if((clear||row.a||date!==row.item.plannedDate||complexLate(row.item,date,d))&&!reason)return fail('REASON_REQUIRED','Укажите причину переноса или снятия назначения');
   const w=clone(d),item=w.routePlanItems.find(x=>String(x.id)===String(id));
-  const updated=writeAssignment(item,clear?null:{date,shiftId},reason||'Назначение в исходный день');
+  const updated=writeAssignment(item,clear?null:{date,shiftId,complexLate:complexLate(row.item,date,d)},reason||'Назначение в исходный день');
   if(updated)global.LubricaCore.State.setDatabase(w);
   return{ok:true,updated:updated?1:0};
  }
@@ -340,6 +343,7 @@
   const a=assignment(item);if(!a)return pprOnly(item,d)?fail('PPR_ASSIGNMENT_REQUIRED','Для работ только в ППР сначала назначьте задание на ППР своей линии'):{ok:true};
   if(item.status!=='planned'||item.runId)return fail('JOB_LOCKED','Задание уже запущено или закрыто');
   if(a.date<earliestDate(item,d))return fail('WORK_DATE_INVALID','Дата вне согласованного окна');
+  if(complexLate(item,a.date,d)&&(a.complexLateConfirmed!==true||!str(a.reason)))return fail('PPR_LATE_CONFIRMATION_REQUIRED','Согласуйте выполнение просроченного сложного регламента в ППР с причиной');
   if(!allowedWindow(item,a.date,d))return fail('PPR_CONFLICT','Назначенная дата не является ППР своей линии. Перенесите задание');
   if(item.status!=='planned'||item.runId)return fail('JOB_LOCKED','Задание уже запущено или закрыто');
   if(day(date)!==a.date||a.date>today()||str(shift)!==a.shiftId)return fail('WORK_SLOT_MISMATCH','Назначено на '+a.date+', смена '+a.shiftId+'. При изменении рабочего дня/смены сначала перенесите задание в плане');

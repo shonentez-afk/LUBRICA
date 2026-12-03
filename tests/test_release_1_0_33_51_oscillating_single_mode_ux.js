@@ -18,5 +18,15 @@ a(engine.includes('Точка создаётся только по фактич�
 a(engine.includes('Создать точки')&&engine.includes('Отмена'),'constructor actions preserved');
 a(engine.includes('Фактическая конструкция')&&engine.includes('Найденный ТМЦ'),'core constructor fields preserved');
 a(calc.includes('Простой режим')&&calc.includes('Экспертный режим'),'simple/expert modes remain in lubrication calculation UI');
-const ver=String(manifest.appVersion||manifest.version||''); a(/^1\.0\.33\.(?:5[1-9]|[6-9]\d|\d{3,})$/.test(ver),'version 1.0.33.51+');
+// Compare numeric version components, including the optional historical fourth component.
+function atLeastVersion(value,minimum){
+  const valid=/^\d+\.\d+\.\d+(?:\.\d+)?$/;
+  if(!valid.test(value)||!valid.test(minimum))return false;
+  const left=value.split('.').map(Number),right=minimum.split('.').map(Number);
+  for(let i=0;i<4;i++){const x=left[i]??0,y=right[i]??0;if(!Number.isSafeInteger(x)||!Number.isSafeInteger(y))return false;if(x!==y)return x>y;}
+  return true;
+}
+for(const v of ['1.0.33.51','1.0.33.71','1.0.33.100','1.0.34.0','1.1.0','2.0.0'])a(atLeastVersion(v,'1.0.33.51'),'valid successor rejected: '+v);
+for(const v of ['1.0.33.50','1.0.33','1.0.32.999','0.9.99.999','1.0.34.x','1.0.34.0-rc1',''])a(!atLeastVersion(v,'1.0.33.51'),'invalid or older version accepted: '+v);
+const ver=String(manifest.appVersion||manifest.version||''); a(atLeastVersion(ver,'1.0.33.51'),'version 1.0.33.51+');
 console.log('PASS 1.0.33.51 oscillating constructor single-mode UX; calculation modes preserved');

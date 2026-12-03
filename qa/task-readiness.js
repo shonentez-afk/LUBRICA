@@ -6,7 +6,7 @@ const arr=v=>Array.isArray(v)?v:[];
 const clean=v=>String(v??'').trim();
 const byId=a=>new Map(arr(a).map(x=>[String(x.id),x]));
 const MATERIAL_FREE=new Set([
- 'condition_check','oil_level_check','tension_check','elongation_check',
+ 'condition_check','oil_level_check','tension_check','elongation_check','lubricant_supply_check',
  'cleaning','oil_sample','oil_inspection','filter_dp_check',
  'inspection','state_inspection','replacement'
 ]);
@@ -65,6 +65,7 @@ const STEPS=[
 ];
 function needsMaterial(t){
  const type=clean(t?.activityType).toLowerCase();
+ const c=global.LubricaStructureContext?.activityCatalog?.[type];if(c&&type!=='custom')return c.needsMaterial===true;
  const op=clean(t?.operation).toLowerCase();
  if(MATERIAL_FREE.has(type)||MATERIAL_FREE_LABELS.has(op))return false;
  return true;
@@ -75,6 +76,7 @@ function quantity(t){
  return clean(q)!==''&&Number.isFinite(n)&&n>0;
 }
 function interval(t){
+ if(global.LubricaRouteAutoGrouping?.executableSpec?.(t))return true;
  return !!(clean(t?.schedule?.legacyText)||clean(t?.schedule?.interval)||
   clean(t?.interval)||clean(t?.legacy?.interval)||t?.schedule?.strategy==='По состоянию');
 }

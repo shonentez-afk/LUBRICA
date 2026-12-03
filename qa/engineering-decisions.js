@@ -15,7 +15,7 @@ const copy=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
 const get=(db,id)=>arr(db?.components).find(x=>String(x.id)===String(id))||null;
 const originPrefix=id=>'component:'+String(id)+':';
 const auditKeys=['candidateState','candidateLabel','candidateReason','candidateReviewedAt',
- 'candidateCreatedPointIds','candidateKind','lubricationDomainOverride','lubricationDomainStatus','lubricationDomainRule'];
+ 'candidateCreatedPointIds','candidateKind','lubricationDomainOverride','lubricationDomainStatus','lubricationDomainRule','motorServiceSurvey'];
 function capture(c){
  const out={};for(const k of auditKeys)out[k]={exists:Object.prototype.hasOwnProperty.call(c,k),value:copy(c[k])};return out;
 }
@@ -26,12 +26,22 @@ function linkedPoints(db,id){const prefix=originPrefix(id);return arr(db?.lubric
 function input(action,params={}){
  return {action:clean(action),reason:clean(params.reason),sourceReference:clean(params.sourceReference),physicalConfirmed:params.physicalConfirmed===true};
 }
+// A dry motor is a confirmed maintenance policy, not an inferred pair of virtual points.
+function verifiedDryMotor(db,c,params){
+ const survey=params.motorSurvey,sides=arr(survey?.sides);if(c.candidateEquipmentType!=='motor'||survey?.physicalConfirmed!==true||sides.length!==2||new Set(sides.map(s=>s.side)).size!==2||sides.some(s=>!['DE','NDE'].includes(s.side)||s.state!=='not_serviceable'||s.nippleConfirmed!==false||clean(s.sourceReference).length<8)||clean(params.sourceReference).length<8)return null;
+ const e=arr(db.equipment).find(e=>e.id===c.equipmentId),K=global.LubricaMotorCalculator;if(!e||!K)return null;
+ const motorText=[c.manufacturer,c.name,c.model,e.manufacturer,e.name].filter(Boolean).join(' · '),r=K.calculate({motorText,nippleConfirmed:false});
+ if(r.policy!=='NO_ROUTINE_RELUBE'||!clean(r.profile?.model)||!arr(r.sourceIds).length)return null;
+ return {version:1,policy:'NO_ROUTINE_RELUBE',model:r.profile.model,manufacturer:r.profile.manufacturer,sourceIds:[...r.sourceIds],reason:clean(params.reason),sourceReference:clean(params.sourceReference),sides:copy(sides),pointIds:[]};
+}
 function preview(db,id,action,params={}){
  const c=get(db,id),p=input(action,params),errors=[],warnings=[];
  if(!c){errors.push('Импортированный компонент отсутствует в текущей базе.');return{allowed:false,errors,warnings,action:p.action}}
  if(!allowed.has(p.action))errors.push('Неизвестное инженерное решение.');
+ const dryMotor=p.action==='not_lubricated'&&params.motorSurvey?verifiedDryMotor(db,c,params):null;
+ if(params.motorSurvey&&!dryMotor)errors.push('Отсутствие планового досмазывания двигателя должно подтверждаться осмотром DE/NDE и точной OEM-политикой.');
  if(c.engineeringDecision)errors.push('По компоненту уже сохранено решение. Для изменения сначала отмените его безопасным способом.');
- if(!(p.action==='point'?['candidate','review']:['candidate','review','unclassified']).includes(clean(c.candidateState).toLowerCase()))errors.push('Компонент уже подтверждён, исключён или относится к другому рабочему процессу.');
+ if(!(p.action==='point'?['candidate','review']:dryMotor?['candidate','review','unclassified','equipment']:['candidate','review','unclassified']).includes(clean(c.candidateState).toLowerCase()))errors.push('Компонент уже подтверждён, исключён или относится к другому рабочему процессу.');
  if(!clean(c.equipmentId)||!arr(db.equipment).some(e=>String(e.id)===String(c.equipmentId)))errors.push('Нельзя принять решение без фактического оборудования.');
  if(p.action==='point'&&!clean(c.candidateCategory))errors.push('Для создания физической точки категория обслуживаемого компонента должна быть определена.');
  if(clean(c.status).toLowerCase()==='retired')errors.push('Снятая с эксплуатации ТМЦ требует проверки статуса, а не создания точки.');
@@ -54,7 +64,7 @@ function preview(db,id,action,params={}){
  if(p.action==='clarify')warnings.push('Компонент остаётся в очереди review до получения инженерных данных.');
  return{allowed:errors.length===0,errors,warnings,action:p.action,componentId:String(id),
   equipmentId:clean(c.equipmentId),componentName:clean(c.name),
-  sourceReference:p.sourceReference,reason:p.reason,physicalConfirmed:p.physicalConfirmed,
+  sourceReference:p.sourceReference,reason:p.reason,physicalConfirmed:p.physicalConfirmed,dryMotor,
   change:p.action==='point'?'Перейти в мастер подтверждения точки':'Сохранить инженерное решение'};
 }
 function history(c,entry){
@@ -70,6 +80,7 @@ function commit(db,id,action,params={}){
  const c=get(db,id),previous=capture(c),at=new Date().toISOString();
  c.engineeringDecision={version:1,action,reason:p.reason,sourceReference:p.sourceReference,
   confirmedAt:at,identity:fingerprint(c),previous,createdPointIds:[],createdTaskIds:[]};
+ if(p.dryMotor)c.motorServiceSurvey=p.dryMotor;
  c.candidateState=action==='context'||action==='not_lubricated'?'confirmed':'review';
  c.candidateLabel=action==='context'?'Конструктивный контекст':action==='not_lubricated'?'Не смазывается':'Ожидает уточнения';
  c.candidateReason=p.reason;c.candidateReviewedAt=at;
