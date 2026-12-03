@@ -16,8 +16,8 @@ function materialAllowed(m,kind){
 function scopeTasks(d,scope={type:'project'}){
  const types={plant:'plants',line:'lines',area:'areas',equipment:'equipment',node:'nodes',component:'components',lubricationPoint:'lubricationPoints',task:'tasks'};
  if(scope.type!=='project'&&(!types[scope.type]||!arr(d[types[scope.type]]).some(v=>v.id===scope.id)))throw Error('Выбранная ветка не найдена.');
- const ids=R().scopeIds(d,scope),points=by(d.lubricationPoints),eq=by(d.equipment);
- return new Set(d.tasks.filter(t=>{const p=points.get(t.lubricationPointId),e=eq.get(p?.equipmentId);return !!e&&ids.has(e.id)&&e.status!=='retired'&&!W.LubricaPointAcceleration.outOfScope(d,e)&&(scope.type!=='task'||t.id===scope.id)&&(scope.type!=='lubricationPoint'||p.id===scope.id)&&(scope.type!=='node'||p.nodeId===scope.id)&&(scope.type!=='component'||p.componentBinding?.sourceComponentId===scope.id);}).map(t=>t.id));
+ const ids=R().scopeIds(d,scope),points=by(d.lubricationPoints),eq=by(d.equipment),isOutside=W.LubricaPointAcceleration.scopeChecker(d);
+ return new Set(d.tasks.filter(t=>{const p=points.get(t.lubricationPointId),e=eq.get(p?.equipmentId);return !!e&&ids.has(e.id)&&e.status!=='retired'&&!isOutside(e)&&(scope.type!=='task'||t.id===scope.id)&&(scope.type!=='lubricationPoint'||p.id===scope.id)&&(scope.type!=='node'||p.nodeId===scope.id)&&(scope.type!=='component'||p.componentBinding?.sourceComponentId===scope.id);}).map(t=>t.id));
 }
 function selection(ids,allowed,max=300){if(!Array.isArray(ids)||!ids.length||ids.length>max||new Set(ids).size!==ids.length||ids.some(id=>!allowed.has(id)))throw Error('Выберите от 1 до '+max+' записей только в текущей области.');return ids;}
 // The same catalogue-backed insert can be stored in a legacy record without
@@ -153,7 +153,10 @@ function previewPhysical(d,request){return B().preview(d,{physicalReview:request
 function previewRepair(d,scope={type:'project'}){try{scopeTasks(d,scope);if(!['project','plant','line','area','equipment'].includes(scope.type))throw Error('Выберите ветку оборудования.');return B().preview(d,{repairLinks:true,repairEquipmentIds:[...R().scopeIds(d,scope)]});}catch(e){return fail(e);}}
 
 function inspect(d,scope={type:'project'}){
- try{if(!['project','plant','line','area','equipment'].includes(scope.type))throw Error('Для единого плана выберите предприятие, линию, участок или машину.');const allowed=scopeTasks(d,scope),tmc=W.LubricaTmcRecovery.catalog(d,scope),structure=R().inspect(d,scope),accept=A().inspect(d),parameters=parameterCatalog(d,scope);for(const r of [tmc,accept,parameters])if(!r.ok)return r;
+ try{if(!['project','plant','line','area','equipment'].includes(scope.type))throw Error('Для единого плана выберите предприятие, линию, участок или машину.');const allowed=scopeTasks(d,scope),audit=W.LubricaPlantCompletion.audit(d);if(!audit.ok)return audit;
+ // Reuse only results from this synchronous read-only analysis. Each preview and
+ // checked transaction independently analyses its current input.
+ const structure=R().inspect(d,scope),tmc=W.LubricaTmcRecovery.catalog(d,scope,{audit,structure}),accept=A().inspect(d,{},audit),parameters=parameterCatalog(d,scope,audit);for(const r of [tmc,accept,parameters])if(!r.ok)return r;
  const tasks=accept.rows.filter(r=>allowed.has(r.taskId)),machines=structure.rows.filter(r=>!['outside','container'].includes(r.status)),rows=tasks.filter(r=>!['disabled','outside'].includes(r.status)),counts={total:rows.length,blocked:rows.filter(r=>r.status==='blocked').length,prepared:rows.filter(r=>r.status==='prepared').length,approved:rows.filter(r=>r.status==='approved').length,ready:rows.filter(r=>r.ready).length,unassigned:rows.filter(r=>r.ready&&!r.routeIds.length).length};
  const protectedSet=B().protectedIds(d),points=by(d.lubricationPoints),taskMap=by(d.tasks);const savedRows=rows.filter(r=>!protectedSet.tasks.has(r.taskId)&&!protectedSet.points.has(r.pointId)&&!r.errors.some(x=>x.code==='CONFLICT')).flatMap(r=>{const fields=B().savedCandidate(d,points.get(r.pointId),taskMap.get(r.taskId));return fields.length?[{...r,fields}]:[];});const savedIds=savedRows.map(r=>r.taskId);
  return{ok:true,scope,tmc:tmc.summary,tmcRows:tmc.rows,machines:machines.filter(r=>!r.points&&!r.childPoints||r.questions.length||r.status==='review'),machineCount:machines.length,tasks:rows,counts,parameters,savedIds,savedRows,physicalCompletenessCertified:false};

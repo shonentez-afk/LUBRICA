@@ -44,7 +44,8 @@ function audit(input){
   for(const id of arr(c.engineeringDecision?.createdPointIds))link(c.id,id,'engineeringDecision');
  }
  for(const t of d.tasks)add(pointTasks,t.lubricationPointId,t.id);
- for(const e of d.equipment)scope.set(clean(e.id),global.LubricaPointAcceleration.outOfScope(d,e));
+ const isOutside=global.LubricaPointAcceleration.scopeChecker(d);
+ for(const e of d.equipment)scope.set(clean(e.id),isOutside(e));
  const q=global.LubricaProgramQA.audit(d),ready=global.LubricaTaskReadiness.summarize(d,arr(q.issues).filter(i=>i.category!=='routes'));
  const readiness=new Map(arr(ready.items).map(r=>[clean(r.taskId),r]));
  const issuesByComponent=new Map();for(const i of arr(q.issues))if(i.entityType==='component')add(issuesByComponent,i.entityId,i);

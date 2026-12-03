@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     page=browser.new_page(viewport={'width':1440,'height':1000},accept_downloads=True);page.set_default_timeout(45000)
     errors=[];page.on('pageerror',lambda e: errors.append(str(e)));page.on('dialog',lambda d:d.accept())
     page.goto((ROOT/'index.html').as_uri(),wait_until='load');page.wait_for_function('window.LubricaBootOK===true')
-    raw=page.evaluate('()=>{const W=window;function fixture(){'+fixture+''';const d=fixture();d.materials[0].kind='Пластичная смазка';d.materials[1].kind='Цепное масло';d.materials.push({id:'PASTE',name:'Synthetic mounting paste',kind:'Паста / монтажная смазка',approved:true,status:'active'},{id:'DRY',name:'Synthetic dry lubricant',kind:'Сухая смазка',approved:true,status:'active'},{id:'GEAR',name:'Synthetic gearbox oil',kind:'Редукторное масло',approved:true,status:'active'},{id:'UNAPP',name:'Synthetic unapproved grease',kind:'Пластичная смазка',approved:false,status:'active'},{id:'RETIRED',name:'Synthetic retired grease',kind:'Пластичная смазка',approved:true,status:'retired'});return JSON.stringify(d);}''')
+    raw=page.evaluate('()=>{const W=window;function fixture(){'+fixture+''';const d=fixture();d.materials[0].kind='Пластичная смазка';d.materials[1].kind='Цепное масло';d.materials.push({id:'PASTE',name:'Synthetic mounting paste',kind:'Паста / монтажная смазка',approved:true,status:'active'},{id:'DRY',name:'Synthetic dry lubricant',kind:'Сухая смазка',approved:true,status:'active'},{id:'GEAR',name:'Synthetic gearbox oil',kind:'Редукторное масло',approved:true,status:'active'},{id:'UNAPP',name:'Synthetic unapproved grease',kind:'Пластичная смазка',approved:false,status:'active'},{id:'RETIRED',name:'Synthetic retired grease',kind:'Пластичная смазка',approved:true,status:'retired'});d.components.push({id:'ORPHAN',name:'Synthetic missing owner QA',externalCode:'TM-ORPHAN',equipmentId:'UNKNOWN',candidateState:'unclassified',status:'active'});return JSON.stringify(d);}''')
     page.locator('#jsonFileInput').set_input_files({'name':'r9-6-synthetic.json','mimeType':'application/json','buffer':raw.encode()})
     page.wait_for_function('LubricaCore.State.isDemo()===false');page.locator('[data-view="structureView"]').click();page.evaluate("LubricaStructure.selectEntity('area','A1')")
     panel=page.locator('#structureDetail [data-recovery-panel]');dlg=page.locator('#structureRecoveryDialog')
@@ -65,5 +65,25 @@ with sync_playwright() as pw:
     with TemporaryDirectory() as tmp:
         saved=Path(tmp)/'r9-6.json';downloaded.value.save_as(saved);assert len(json.loads(saved.read_text(encoding='utf-8'))['routes'])==1
         page.reload(wait_until='load');page.wait_for_function('window.LubricaBootOK===true');page.locator('#jsonFileInput').set_input_files(str(saved));page.wait_for_function('LubricaCore.State.isDemo()===false');assert page.evaluate("LubricaStructureWorkflow.previewRoutes(LubricaCore.State.getDatabase(),{type:'area',id:'A1'}).summary.assigned===0")
+    # Unowned TMC is visible at plant level and in the tree, not assigned to A1.
+    page.evaluate("LubricaStructure.selectEntity('area','A1')")
+    assert page.evaluate("LubricaStructureWorkflow.inspect(LubricaCore.State.getDatabase(),{type:'area',id:'A1'}).tmc.unbound")==0
+    assert page.locator('#structureTree [data-type="component"][data-id="ORPHAN"]').count()==1
+    page.evaluate("LubricaStructure.selectEntity('plant','P')")
+    panel.locator('[data-wf-open]').click();dlg.locator('[data-wf-tmc]').wait_for()
+    assert 'Без привязки к оборудованию: 1' in dlg.locator('[data-wf-content]').inner_text()
+    dlg.locator('[data-wf-kind]').select_option('conflict');dlg.locator('[data-wf-search]').fill('TM-ORPHAN')
+    assert dlg.locator('[data-wf-row]').count()==1
+    snapshot=page.evaluate('JSON.stringify(LubricaCore.State.getDatabase())')
+    dlg.locator('[data-wf-tmc]').click();dlg.locator('[data-tmc-filter]').wait_for()
+    dlg.locator('[data-tmc-filter]').select_option('conflict');dlg.locator('[data-tmc-search]').fill('TM-ORPHAN')
+    assert dlg.locator('[data-tmc-group] option').count()==2
+    dlg.locator('[data-tmc-group]').select_option(index=1)
+    assert dlg.locator('[data-tmc-pick="ORPHAN"]').is_disabled()
+    assert dlg.locator('[data-tmc-group-select]').is_disabled()
+    assert dlg.locator('[data-tmc-preview]').is_disabled()
+    dlg.locator('[data-tmc-nav="ORPHAN"]').click()
+    page.locator('#structureDetail [data-unbound-component]').wait_for()
+    assert page.evaluate('JSON.stringify(LubricaCore.State.getDatabase())')==snapshot
     assert not errors,errors;browser.close()
 print('PASS R9.6 file-origin workflow: scoped saved and explicit parameters, proof, native approval, draft routes, narrow viewport and reopen')

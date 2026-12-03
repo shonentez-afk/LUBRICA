@@ -41,11 +41,12 @@ function scheduleOptions(t){const {A}=deps(),s=t.schedule||{},values=[];
 function proposedSchedule(t,spec){const s={...(t.schedule||{})};if(!spec||spec.kind==='complex')return s;const h=spec.kind==='runtime_hours';s.legacyText=spec.label;s.strategy=h?'\u041f\u043e \u043d\u0430\u0440\u0430\u0431\u043e\u0442\u043a\u0435':'\u041f\u043e \u043a\u0430\u043b\u0435\u043d\u0434\u0430\u0440\u044e';s.runtimeHours=h?spec.value:null;s.runtimeUnit=h?'hours':null;s.calendarValue=h?null:spec.value;s.calendarUnit=h?null:spec.kind;
  const field=h?'approvedHours':spec.kind==='days'?'approvedDays':'approvedCalendarMonths';s[field]=spec.value;return s;}
 const materialKind=m=>{const k=norm(m?.kind);return /grease|\u0441\u043c\u0430\u0437\u043a/.test(k)?'grease':/oil|\u043c\u0430\u0441\u043b/.test(k)?'oil':'';};
-function inspect(d,scope={}){
+// sharedAudit is used only by the synchronous read-only coordinator. Preview/commit always reanalyse.
+function inspect(d,scope={},sharedAudit){
  const {A,E,C,Q,P,Safe}=deps();if(!d||!A||!E||!C||!Q||!P||!Safe)throw Error('R9 acceptance dependencies missing');
  const safety=Safe.inspect(d);if(!safety.ok)return{ok:false,errors:safety.issues};
- const work=clone(d),audit=P.audit(work);if(!audit.ok)return audit;
- const qa=Q.audit(work),ready=E.readinessIndex(work),ix=E.contextIndex(work),used=history(work),own=A.ownership(work),materials=byId(work.materials),tools=byId(work.tools),issues=new Map(),conflicts=new Set(audit.rows.filter(x=>x.status==='conflict').flatMap(x=>x.pointIds||[])),outside=new Set(audit.rows.filter(x=>x.status==='out_of_scope').flatMap(x=>x.pointIds||[])),opCount=new Map(),rows=[];
+ const work=clone(d),audit=sharedAudit||P.audit(work);if(!audit.ok)return audit;
+ const qa=Q.audit(work),ready=E.readinessIndex(work),isOutside=global.LubricaPointAcceleration.scopeChecker(work),ix=E.contextIndex(work),used=history(work),own=A.ownership(work),materials=byId(work.materials),tools=byId(work.tools),issues=new Map(),conflicts=new Set(audit.rows.filter(x=>x.status==='conflict').flatMap(x=>x.pointIds||[])),outside=new Set(audit.rows.filter(x=>x.status==='out_of_scope').flatMap(x=>x.pointIds||[])),opCount=new Map(),rows=[];
  for(const i of arr(qa.issues)){if(i.category==='routes')continue;const k=i.entityType+':'+i.entityId;if(!issues.has(k))issues.set(k,[]);issues.get(k).push(i);}
  for(const t of arr(work.tasks)){const k=JSON.stringify([t.lubricationPointId,t.activityType]);opCount.set(k,(opCount.get(k)||0)+1);}
  const ignored=new Set(['TASK_QUANTITY_MISSING','CALCULATION_NOT_APPROVED','TASK_INTERVAL_MISSING']);
@@ -54,7 +55,7 @@ function inspect(d,scope={}){
   const id=text(t.id),c=ix.get(id),p=c?.lp,e=c?.eq,node=c?.node,qs=t.quantity||{},s=t.schedule||{},active=['approved','ready'].includes(norm(t.approvalStatus))||t.verified===true,disabled=norm(t.approvalStatus)==='disabled',need=C.activityCatalog[t.activityType]?.needsMaterial===true;
   if(scope.lineId&&text(c?.lineId)!==text(scope.lineId)||scope.areaId&&text(c?.areaId)!==text(scope.areaId))continue;
   const ss=scheduleOptions(t),ca=number(qs.calculated),ap=number(qs.approved),qty=ap??ca,mid=t.materialMode==='explicit'?text(t.materialId):t.materialMode==='point_target'?text(p?.targetMaterialId):'',mat=materials.get(mid),tool=tools.get(text(t.toolId)),service=A.serviceFor(t,p),errors=[],add=(code,message)=>{if(!errors.some(x=>x.code===code))errors.push({code,message:message||reasons[code]||code});};
-  const out=outside.has(text(p?.id))||e&&global.LubricaPointAcceleration.outOfScope(work,e);
+  const out=outside.has(text(p?.id))||e&&isOutside(e);
   if(!p||!e||!node||!c?.line||!c?.area||text(node.equipmentId)!==text(e.id)||text(c.area.lineId)!==text(e.lineId)||[p.status,p.serviceMode,p.serviceability,e.status,node.status].some(blockedState))add('STRUCTURE');
   if(conflicts.has(text(p?.id))||t.routeIdentityConflict)add('CONFLICT');
   if(used.has(id))add('HISTORY');

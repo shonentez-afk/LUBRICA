@@ -26,7 +26,7 @@ function indexes(d){
  for(const e of d.equipment)if(e.parentEquipmentId)add(children,e.parentEquipmentId,e);
  for(const p of d.lubricationPoints)add(points,p.equipmentId,p);
  for(const t of d.tasks)add(tasks,t.lubricationPointId,t);
- return{eq,parts,children,points,tasks};
+ return{eq,parts,children,points,tasks,isOutside:W.LubricaPointAcceleration.scopeChecker(d)};
 }
 function scopeIds(d,scope={type:'project'},ix=indexes(d)){
  const t=scope.type,id=scope.id;if(t==='equipment'){
@@ -42,7 +42,7 @@ function scopeIds(d,scope={type:'project'},ix=indexes(d)){
 function rowFor(d,e,ix){
  const f=family(e),ci=identity(e),parts=ix.parts.get(e.id)||[],ps=ix.points.get(e.id)||[],children=ix.children.get(e.id)||[],groups=arr(e.structureRecovery?.groups),ts=ps.flatMap(p=>ix.tasks.get(p.id)||[]),b=parts.filter(c=>category(c)==='bearing'&&!prohibited(c)),ch=parts.filter(c=>category(c)==='chain'&&!prohibited(c));
  const fanAncillary=f==='fan'&&(W.LubricaClassifier.classifyEquipmentText(e.name,e.equipmentType,e).state==='excluded'||/^вентиляторы(?:\s|$)/i.test(txt(e.name)));
- const excludedFlag=excluded(d,e)||fanAncillary,container=ci.role==='group'||ci.role==='ancillary'||e.structureRole==='group'||e.isGroup===true||e.lubricationDomainStatus==='STRUCTURE_ONLY'||(children.length>0&&f==='conveyor'&&children.some(k=>identity(k).role==='machine'));
+ const excludedFlag=e.status==='retired'||ix.isOutside(e)||fanAncillary,container=ci.role==='group'||ci.role==='ancillary'||e.structureRole==='group'||e.isGroup===true||e.lubricationDomainStatus==='STRUCTURE_ONLY'||(children.length>0&&f==='conveyor'&&children.some(k=>identity(k).role==='machine'));
  const special=['fan','saw_cut','oscillating','drive_unit','oil_station'].includes(f)||W.LubricaPP53736Arrangement?.isCorrugator?.(e)||W.LubricaClassifier.isConveyorAncillary?.(e)||/электродвигател|мотор-барабан|мотор-редуктор/i.test(e.name||'');
  const applicable=!excludedFlag&&!container&&!special&&(f==='conveyor'||f==='rotating'||f==='feeder'||f==='handling'||f==='shredder'||f==='cleaning');
  const questions=[];

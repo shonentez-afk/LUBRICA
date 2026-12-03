@@ -9,11 +9,21 @@ const supplyOps=new Set(['regrease','grease_full_replacement','lubricant_apply',
 const active=t=>norm(t.approvalStatus)!=='disabled'&&!t.obsoleteByBearingPolicy&&!t.obsoleteByMotorPolicy;
 const scopeKey=(scope,c,ids)=>ids.has(c.equipmentId)&&(scope.type!=='component'||scope.id===c.id);
 const labels=Object.freeze({safe:'Безопасные правила',bearing:'Группы валов / опор',chain:'Цепные контуры',gearboxes:'Редукторы',fans:'Вентиляторы',motors:'Двигатели',oscillating:'Механизмы качания',central:'Центральная подача',lagd:'Автоматические лубрикаторы',native:'Штатная конструкция / точка',decision:'Инженерное уточнение',conflict:'Конфликт связей'});
-function catalog(d,scope={type:'project'}){
+function catalog(d,scope={type:'project'},analysis={}){
  try{
- const report=A().audit(d);if(!report.ok)throw Error(report.errors.join('; '));
- const ids=R().scopeIds(d,scope),eqs=by(d.equipment),parts=by(d.components),recovery=new Map(R().inspect(d,scope).rows.map(r=>[r.id,r]));
- const groups=new Map(),rows=[];for(const ar of report.rows){if(ar.source!=='component'||!PENDING.has(ar.status))continue;const c=parts.get(ar.id),e=eqs.get(c?.equipmentId);if(!c||!e||!scopeKey(scope,c,ids)||W.LubricaPointAcceleration.outOfScope(d,e)||e.status==='retired')continue;
+ const report=analysis.audit||A().audit(d);if(!report.ok)throw Error(report.errors.join('; '));
+ const ids=R().scopeIds(d,scope),eqs=by(d.equipment),parts=by(d.components),recovery=new Map((analysis.structure||R().inspect(d,scope)).rows.map(r=>[r.id,r])),isOutside=W.LubricaPointAcceleration.scopeChecker(d);
+ // An unowned TMC has no truthful line or area. Show it at project level,
+ // at the single-plant root (one plant per working JSON), or on its own card.
+ const rootScope=scope.type==='project'||scope.type==='plant'&&d.plants.length===1&&d.plants[0].id===scope.id;
+ const groups=new Map(),rows=[];
+ const add=row=>{rows.push(row);if(!groups.has(row.signature))groups.set(row.signature,{signature:row.signature,name:row.name,route:row.route,auto:row.auto,rows:[]});groups.get(row.signature).rows.push(row);};
+ for(const ar of report.rows){if(ar.source!=='component'||!PENDING.has(ar.status))continue;const c=parts.get(ar.id),e=eqs.get(c?.equipmentId);if(!c)continue;
+ if(!e){
+  if(ar.status==='conflict'&&(rootScope||scope.type==='component'&&scope.id===c.id))add({id:c.id,equipmentId:c.equipmentId||'',ownerId:'',code:c.externalCode||c.id,equipmentName:'Без привязки к оборудованию',name:c.name,externalCode:c.externalCode||'',lineId:'',areaId:'',status:'conflict',category:ar.category||'',route:'conflict',auto:'',decision:false,nextSource:'',nextId:'',reason:ar.reason||'Не найдено оборудование',unbound:true,signature:JSON.stringify(['unbound',c.id])});
+  continue;
+ }
+ if(!scopeKey(scope,c,ids)||isOutside(e)||e.status==='retired')continue;
  const rec=recovery.get(e.id),proposal=(c.candidateState||'unclassified')==='unclassified'?(B().classifyHint(c)||W.LubricaClassifier.classifyComponent(copy(c))):c;
  const unresolved=!ar.pointIds.length&&!c.engineeringDecision&&!['confirmed','excluded','rejected'].includes(c.candidateState)&&c.lubricationDomainOverride!=='REVIEW'&&ar.status!=='conflict';
  let auto='',route='decision',category=proposal.candidateCategory||'',type=proposal.candidateEquipmentType||'';
@@ -22,15 +32,15 @@ function catalog(d,scope={type:'project'}){
  const decision=unresolved&&['unclassified','candidate','review'].includes(c.candidateState||'unclassified')&&!type&&!['lagd','central','fans','oscillating','motors','gearboxes'].includes(route);
  // No fuzzy equality, no multiplicity interpretation. Identical label alone is insufficient.
  const signature=JSON.stringify([norm(c.name),norm(c.manufacturer),norm(c.model),norm(c.designation),norm(c.componentType),category,type,ar.family,ar.status,auto,route]);
- const row={id:c.id,equipmentId:e.id,ownerId:ar.constructorOwnerId||e.id,code:e.externalCode||e.id,equipmentName:e.name,name:c.name,externalCode:c.externalCode||'',lineId:e.lineId,areaId:e.areaId,status:ar.status,category,route,auto,decision,nextSource:ar.nextSource,nextId:ar.nextId,reason:ar.reason||ar.action,signature};rows.push(row);
- if(!groups.has(signature))groups.set(signature,{signature,name:c.name,route,auto,rows:[]});groups.get(signature).rows.push(row);
+ const row={id:c.id,equipmentId:e.id,ownerId:ar.constructorOwnerId||e.id,code:e.externalCode||e.id,equipmentName:e.name,name:c.name,externalCode:c.externalCode||'',lineId:e.lineId,areaId:e.areaId,status:ar.status,category,route,auto,decision,nextSource:ar.nextSource,nextId:ar.nextId,reason:ar.reason||ar.action,signature};add(row);
  }
  const sorted=[...groups.values()].sort((a,b)=>Number(!!b.auto)-Number(!!a.auto)||b.rows.length-a.rows.length||a.name.localeCompare(b.name));
- return{ok:true,scope,rows,groups:sorted,summary:{records:rows.length,groups:sorted.length,auto:rows.filter(r=>r.auto).length,context:rows.filter(r=>r.auto==='context').length,classify:rows.filter(r=>r.auto==='classify').length,conflicts:rows.filter(r=>r.route==='conflict').length,byRoute:Object.fromEntries(Object.keys(labels).map(k=>[k,rows.filter(r=>r.route===k).length]))},createsPoints:false};
+ return{ok:true,scope,rows,groups:sorted,summary:{records:rows.length,groups:sorted.length,auto:rows.filter(r=>r.auto).length,context:rows.filter(r=>r.auto==='context').length,classify:rows.filter(r=>r.auto==='classify').length,conflicts:rows.filter(r=>r.route==='conflict').length,unbound:rows.filter(r=>r.unbound===true).length,byRoute:Object.fromEntries(Object.keys(labels).map(k=>[k,rows.filter(r=>r.route===k).length]))},createsPoints:false};
  }catch(e){return{ok:false,errors:[txt(e.message||e)]};}
 }
 function preview(d,input={}){
  try{const scope=input.scope||{type:'project'},q=catalog(d,scope);if(!q.ok)return q;const ids=arr(input.ids),m=by(q.rows),selected=ids.map(id=>m.get(id));if(!ids.length||ids.length>300||new Set(ids).size!==ids.length||selected.some(r=>!r))throw Error('Выберите от 1 до 300 ТМЦ в текущей области.');
+ if(selected.some(r=>r.unbound))throw Error('ТМЦ без оборудования: сначала восстановите фактическую принадлежность по исходным данным.');
  if(input.mode==='auto'){if(selected.some(r=>!r.auto))throw Error('В выборке есть записи без безопасного правила.');return B().preview(d,{componentIds:ids,context:true,classify:true});}
  if(!['context','not_lubricated','clarify'].includes(input.mode)||input.confirmed!==true||selected.some(r=>!r.decision||r.signature!==selected[0].signature))throw Error('Для группового инженерного решения подтвердите одну точную группу и каждую запись; составные агрегаты разбираются отдельно.');
  const audit=A().audit(d);const manifest=W.LubricaPlantSpecial.groupManifest(d,audit,ids,input.mode,input.reason,input.reference);return B().preview(d,{manifest});
