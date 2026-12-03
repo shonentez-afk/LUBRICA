@@ -33,11 +33,23 @@ assert.equal(H.previewApproval(d,{type:'equipment',id:'E1'},['T2'],proof).ok,fal
  B.commit(yes(H.previewSaved(x,area,['T5'])));x=S.getDatabase();cat=yes(H.parameterCatalog(x,area));assert.equal(cat.groups.find(g=>g.rows.some(r=>r.id==='T1')).rows.map(r=>r.id).sort().join(','),'T1,T2');
  assert.equal(cat.rows.some(r=>r.id==='T3'||r.id==='T5'),false);assert.equal(cat.groups.find(g=>g.rows.some(r=>r.id==='T4')).rows.map(r=>r.id).join(','),'T4');
  assert.equal(H.previewParameters(x,request).ok,true);
- const variant=(mutate,excluded=false)=>{const a=clone(raw);mutate(a.lubricationPoints[1]);S.activateDatabase(a,'json');const v=S.getDatabase(),c=yes(H.parameterCatalog(v,area));assert.equal(c.groups.find(g=>g.rows.some(r=>r.id==='T1')).rows.map(r=>r.id).join(','),'T1');assert.equal(H.previewParameters(v,request).ok,false);if(excluded)assert.equal(c.rows.some(r=>r.id==='T2'),false);};
- variant(p=>{p.bearing.geometryBasis='housing_envelope';},true);
- variant(p=>{p.bearing.outerRingWidthMm=999;},true);
- variant(p=>{p.bearing.sourceType='manual';});
- variant(p=>{p.bearing.catalogId='unknown';});
+ // Exercise the post-normalization catalogue inputs directly, as the
+ // binding reconciler can resolve an unresolved catalogId on JSON import.
+ // Also exercise saved conflicting/unknown widths through actual activation.
+ const rejectPair=(v,label,excluded)=>{const prior=stable(v),c=yes(H.parameterCatalog(v,area,undefined,true));assert.equal(c.groups.find(g=>g.rows.some(r=>r.id==='T1')).rows.map(r=>r.id).join(','),'T1',label+' '+JSON.stringify(c.diagnostics));assert.equal(H.previewParameters(v,request).ok,false,label);if(excluded)assert.equal(c.rows.some(r=>r.id==='T2'),false,label);assert.equal(stable(v),prior,label);};
+ const variant=(label,mutate,excluded=false,persist=false)=>{const a=clone(raw);if(persist)mutate(a.lubricationPoints[1]);S.activateDatabase(a,'json');const v=clone(S.getDatabase());if(!persist)mutate(v.lubricationPoints[1]);rejectPair(v,label,excluded);};
+ variant('contradictory basis',p=>{p.bearing.geometryBasis='housing_envelope';},true,true);
+ assert.equal(W.LubricaBearings.geometryDetails(hit.record).outerRingWidthMm,null);
+ variant('unknown catalogue width',p=>{p.bearing.outerRingWidthMm=999;},true,true);
+ variant('plausible but unverified width',p=>{p.bearing.outerRingWidthMm=20;},true,true);
+ variant('contradictory known shaft diameter',p=>{p.bearing.shaftDiameterMm=61;},true,true);
+ variant('invalid zero supplemental dimension',p=>{p.bearing.shaftDiameterMm=0;},true,true);
+ variant('manual source',p=>{p.bearing.sourceType='manual';});
+ variant('unbound catalog',p=>{p.bearing.catalogId='unknown';});
+ variant('manual source with identical stored basis',p=>{p.bearing.sourceType='manual';p.bearing.geometryBasis='insert_inner_ring';});
+ variant('unbound catalog with identical stored basis',p=>{p.bearing.catalogId='unknown';p.bearing.geometryBasis='insert_inner_ring';});
+ variant('conflicting component binding',p=>{p.componentBinding.libraryEntryId='BRG-UCP213';p.bearing.geometryBasis='insert_inner_ring';});
+ const matching=clone(raw);matching.lubricationPoints[1].bearing.shaftDiameterMm=60;S.activateDatabase(matching,'json');assert.equal(yes(H.parameterCatalog(S.getDatabase(),area)).groups.find(g=>g.rows.some(r=>r.id==='T1')).rows.map(r=>r.id).sort().join(','),'T1,T2');
 }
 console.log('PASS R9.6 catalogue geometry basis is read-only and stable across legacy and hydrated records; conflicting/unbound records cannot join');
 // Existing protected tasks, nonserviceable points and complex schedules cannot

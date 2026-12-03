@@ -22,14 +22,18 @@ function groupingGeometry(p,b,hit){
  if(stored&&basis&&stored!==basis)return {ok:false};
  const bound=hit.sourceType==='builtin'&&b.sourceType==='builtin'&&!!rec.id&&b.catalogId===rec.id&&b.bearingType===rec.bearingType&&
   (!binding.actualLibraryEntryId||binding.actualLibraryEntryId===rec.id)&&(!binding.libraryEntryId||binding.libraryEntryId===rec.id);
- if(bound&&basis){
-  const metadata=W.LubricaBearings.geometryDetails(rec);
-  for(const k of ['shaftDiameterMm','insertBoreMm','outerRingWidthMm','overallWidthMm']){
-   if(!blank(b[k])&&!blank(metadata[k])&&(!positive(b[k])||Number(b[k])!==Number(metadata[k])))return {ok:false};
-  }
-  return {ok:true,basis,source:stored?'stored':'exact_builtin_binding'};
+ // A supplied supplemental dimension is evidence that must not be discarded
+ // from a common-norm decision. An absent catalogue value is NOT agreement.
+ // Leave such points to individual review instead of assuming equivalence.
+ const metadata=W.LubricaBearings.geometryDetails(rec);
+ for(const k of ['shaftDiameterMm','insertBoreMm','outerRingWidthMm','overallWidthMm']){
+  if(!blank(b[k])&&(!positive(b[k])||!positive(metadata[k])||Number(b[k])!==Number(metadata[k])))return {ok:false};
  }
- return {ok:true,basis:stored||null,source:stored?'stored':'unknown'};
+ // Even explicitly stored bases must not make non-equivalent provenance
+ // indistinguishable from a resolved built-in catalogue binding.
+ const provenance=bound?'exact_builtin':JSON.stringify([hit.sourceType||'',b.sourceType||'',b.catalogId||'',binding.libraryEntryId||'',binding.actualLibraryEntryId||'']);
+ if(bound&&basis)return {ok:true,basis,source:stored?'stored':'exact_builtin_binding',provenance};
+ return {ok:true,basis:stored||null,source:stored?'stored':'unknown',provenance};
 }
 function manualIdentity(d,p,t,e,c,allowPPProfile=false){
  if(p.status!=='confirmed'||p.serviceMode!=='manual'||!txt(p.feedMethod)||p.engineeringSources?.physical?.serviceAccessConfirmed!==true||p.engineeringSources?.physical?.status!=='engineer_confirmed'||p.motorService||p.fanLubrication||p.oscillatingLinkage||p.machineProfileId&&!allowPPProfile||p.automaticLubricator||p.centralLubrication||t.pendingBearingPolicy||t.routeIdentityConflict)return null;
@@ -41,7 +45,7 @@ function manualIdentity(d,p,t,e,c,allowPPProfile=false){
   if(!mark||!rec||hit.parsed?.recognized!==true||rec.geometryVariantRequiresConfirmation||b.geometryVariantRequiresConfirmation||z.geometryReviewRequired||z.relubeProcedureOnly||W.LubricaMotorUI?.motorContext?.(p,d)||/2RS|2RSH|2CS|2RSL|2RZ|2Z|ZZ|LLU|DDU/i.test(mark+' '+txt(b.sealingCode))||norm(b.sealing)==='sealed'||!/^(bearing_unit|deep_groove_ball|angular_contact_ball|cylindrical_roller|spherical_roller|tapered_roller|self_aligning_ball)$/.test(b.bearingType)||!['d','D','B'].every(k=>positive(b[k])&&Number(b[k])===Number(rec[k])))return null;
   const geom=groupingGeometry(p,b,hit);if(!geom.ok)return null;
   const policy=W.LubricaBearingCalculator.maintenancePolicy({...b,...z,designation:mark});if(!['standard_serviceable_bearing','housed_relube_only'].includes(policy.id)||!policy.relube)return null;
-  return{label:mark+' · досмазывание',unit:'г',materialKind:'grease',geometryBasis:geom.basis,geometryBasisSource:geom.source,signature:JSON.stringify([...base,norm(mark),b.d,b.D,b.B,b.bearingType,b.sealing,b.sealingCode,b.clearance,geom.basis,policy.id,...['rpm','temperatureC','shaftOrientation','loadRatioPC','loadClass','contamination','vibration','outerRingRotation','manufacturer','relubeMethod'].map(k=>z[k]??null)])};
+  return{label:mark+' · досмазывание',unit:'г',materialKind:'grease',geometryBasis:geom.basis,geometryBasisSource:geom.source,signature:JSON.stringify([...base,norm(mark),b.d,b.D,b.B,b.bearingType,b.sealing,b.sealingCode,b.clearance,geom.basis,geom.provenance,policy.id,...['rpm','temperatureC','shaftOrientation','loadRatioPC','loadClass','contamination','vibration','outerRingRotation','manufacturer','relubeMethod'].map(k=>z[k]??null)])};
  }
  if(p.category==='chain'&&t.activityType==='lubricant_apply'){
   const b=p.chain||{},z=b.calculation||{},mark=txt(b.designation),std=W.LubricaChainCalculator.inferStandard(mark);
