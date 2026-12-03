@@ -496,7 +496,7 @@ function preview(input,options={}){
  let audit=A.audit(input);if(!audit.ok)return{ok:false,errors:audit.errors||[]};
  const before=JSON.stringify(input),changes=[],warnings=[],allow={equipment:new Set(),components:new Set(),nodes:new Set(),lubricationPoints:new Set(),tasks:new Set()},protectedSet=protectedIds(input);
  let d=clone(input);
- if(options.repairLinks===true){const repair=global.LubricaPP53736Arrangement?.repairCandidateLinks;if(!repair)throw Error('PP-53736 link repair module missing');const fixed=repair(d,{lineId:options.lineId||'',areaId:options.areaId||''});for(const x of fixed){allow.components.add(x.componentId);changes.push({kind:'repair_link',id:x.componentId,name:x.name,detail:'PP-53736: '+x.removed.join(', ')+' -> '+x.retained.length+' existing points',removed:x.removed,retained:x.retained});}if(fixed.length){audit=A.audit(d);if(!audit.ok)throw Error(audit.errors.join('; '));}}
+ if(options.repairLinks===true){const repair=global.LubricaPP53736Arrangement?.repairCandidateLinks;if(!repair)throw Error('PP-53736 link repair module missing');if(options.repairEquipmentIds!==undefined&&(!Array.isArray(options.repairEquipmentIds)||options.repairEquipmentIds.some(id=>!d.equipment.some(e=>e.id===id))))throw Error('Некорректная область исправления связей.');const fixed=repair(d,{lineId:options.lineId||'',areaId:options.areaId||'',equipmentIds:options.repairEquipmentIds??null});for(const x of fixed){allow.components.add(x.componentId);changes.push({kind:'repair_link',id:x.componentId,name:x.name,detail:'PP-53736: '+x.removed.join(', ')+' -> '+x.retained.length+' existing points',removed:x.removed,retained:x.retained});}if(fixed.length){audit=A.audit(d);if(!audit.ok)throw Error(audit.errors.join('; '));}}
  const sourceRows=new Map(audit.rows.filter(x=>x.source==='component').map(x=>[x.id,x]));
  const inScope=r=>(!options.lineId||r.lineId===options.lineId)&&(!options.areaId||r.areaId===options.areaId);
  const manifest=options.manifest==null?[]:options.manifest;if(!Array.isArray(manifest))throw Error('Реестр подтверждений должен быть массивом.');
@@ -561,6 +561,7 @@ function preview(input,options={}){
  }
  // Read-only accounting for the preview. It must not change eligibility or
  // weaken protected norms; every scoped task gets one outcome.
+ if(options.physicalReview!==undefined){if(Object.keys(options).some(k=>k!=='physicalReview'))throw Error('Сверка физических мест должна быть отдельной транзакцией.');if(!global.LubricaStructureWorkflow?.preparePhysical)throw Error('Не загружена сверка R9.7.');global.LubricaStructureWorkflow.preparePhysical(d,options.physicalReview,audit,allow,changes);}
  if(options.taskParameters!==undefined){if(Object.keys(options).some(k=>k!=='taskParameters'))throw Error('Заполнение подтверждённых параметров должно быть отдельной транзакцией.');if(!global.LubricaStructureWorkflow)throw Error('Не загружена подготовка параметров R9.6.');global.LubricaStructureWorkflow.prepareParameters(d,options.taskParameters,audit,allow,changes);}
  const fillIds=options.taskIds==null?null:new Set(arr(options.taskIds));
  if(fillIds&&(!Array.isArray(options.taskIds)||!fillIds.size||fillIds.size!==options.taskIds.length||[...fillIds].some(id=>!d.tasks.some(t=>t.id===id))))throw Error('Некорректный выбор мероприятий.');
@@ -584,10 +585,12 @@ function preview(input,options={}){
  prepareAnalogs(input,d,options,audit,allow,changes);
  const g=guard(input,d,allow);if(!g.ok)return{ok:false,errors:g.issues};
  const summary={repairedLinks:changes.filter(x=>x.kind==='repair_link').length,motors:changes.filter(x=>x.kind==='motor').length,oscillating:changes.filter(x=>x.kind==='oscillating').length,central:changes.filter(x=>x.kind==='central').length,fans:changes.filter(x=>x.kind==='fan').length,profiles:changes.filter(x=>x.kind==='profile').length,classification:changes.filter(x=>x.kind==='classification').length,context:changes.filter(x=>x.kind==='context').length,createdPoints:changes.filter(x=>x.kind==='point').length,createdTasks:changes.filter(x=>x.kind==='task_new').length,filledTasks:changes.filter(x=>x.kind==='task_fill').length,analogs:changes.filter(x=>x.kind==='analog').length,changes:changes.length};
+ if(options.physicalReview!==undefined)summary.confirmedPoints=changes.filter(x=>x.kind==='physical_review').length;
  const report={ok:true,summary,changes,warnings,...(options.fill===true?{fillDiagnostics}:{}),requiresConfirmation:true,createsApprovedTasks:false,changesRoutes:false};
  const expectedTasks=(options.taskParameters!==undefined||options.savedOnly===true)?new Map(d.tasks.filter(t=>allow.tasks.has(t.id)).map(t=>[t.id,clone(t)])):null;
- if(expectedTasks?.size){const normalized=global.LubricaCore.Database.normalize(clone(d));global.LubricaComponentBinding?.reconcileDatabase?.(normalized);const checked=guardExpectedTasks(input,normalized,allow,expectedTasks);if(!checked.ok)return{ok:false,errors:checked.issues};}
- plans.set(report,{before,working:d,allow,expectedTasks});return report;
+ const expectedPoints=options.physicalReview!==undefined?new Map(d.lubricationPoints.filter(p=>allow.lubricationPoints.has(p.id)).map(p=>[p.id,clone(p)])):null;
+ if(expectedTasks?.size||expectedPoints?.size){const normalized=global.LubricaCore.Database.normalize(clone(d));global.LubricaComponentBinding?.reconcileDatabase?.(normalized);const checked=guardExpectedTasks(input,normalized,allow,expectedTasks,expectedPoints);if(!checked.ok)return{ok:false,errors:checked.issues};}
+ plans.set(report,{before,working:d,allow,expectedTasks,expectedPoints});return report;
  }catch(e){return{ok:false,errors:[text(e.message||e)]}}
 }
 // Sequential native specialist transactions. Each request is an already confirmed
@@ -628,11 +631,11 @@ function* specialSeriesSteps(input,requests){
 function previewSpecialSeries(input,requests){const it=specialSeriesSteps(input,requests);let x;do{x=it.next();}while(!x.done);return x.value;}
 async function previewSpecialSeriesAsync(input,requests,onProgress){const it=specialSeriesSteps(input,requests);let x;do{x=it.next();if(!x.done){onProgress?.(x.value);await new Promise(r=>setTimeout(r,0));}}while(!x.done);return x.value;}
 function apply(input,report){const p=plans.get(report);if(!p||JSON.stringify(input)!==p.before)throw Error('База или предпросмотр изменились. Выполните анализ повторно.');const result=clone(p.working),g=guard(input,result,p.allow);if(!g.ok)throw Error(g.issues.join('; '));return{database:result,summary:report.summary};}
-function guardExpectedTasks(before,after,allow,expected){const g=guard(before,after,allow);if(!expected)return g;const tasks=byId(after.tasks),issues=[...g.issues];for(const [id,t] of expected){if(!eq(t,tasks.get(id)))issues.push(id+': нормализация изменила результат заполнения. Откройте штатную карточку для проверки.');}return{ok:!issues.length,issues};}
+function guardExpectedTasks(before,after,allow,expected,expectedPoints){const g=guard(before,after,allow);if(!expected&&!expectedPoints)return g;const tasks=byId(after.tasks),points=byId(after.lubricationPoints),issues=[...g.issues];for(const [id,t] of expected||[]){if(!eq(t,tasks.get(id)))issues.push(id+': нормализация изменила результат заполнения. Откройте штатную карточку для проверки.');}for(const [id,p] of expectedPoints||[]){if(!recordEqual(p,points.get(id)))issues.push(id+': нормализация изменила подтвержденную точку.');}return{ok:!issues.length,issues};}
 function commit(report){
  const S=global.LubricaCore.State,p=plans.get(report);if(!p)throw Error('Предпросмотр недоступен');const input=S.getDatabase();apply(input,report);
  if(!report.summary.changes)return{changed:false};
- S.applyCheckedDatabase(p.working,p.before,(before,after)=>guardExpectedTasks(before,after,p.allow,p.expectedTasks));
+ S.applyCheckedDatabase(p.working,p.before,(before,after)=>guardExpectedTasks(before,after,p.allow,p.expectedTasks,p.expectedPoints));
  undoRecord={before:p.before,after:JSON.stringify(S.getDatabase()),allow:p.allow};plans.delete(report);return{changed:true,summary:report.summary};
 }
 function canUndo(){return !!undoRecord&&JSON.stringify(global.LubricaCore.State.getDatabase())===undoRecord.after;}

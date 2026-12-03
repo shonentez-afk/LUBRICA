@@ -138,7 +138,8 @@ function upsertPoint(database,root,component,spec){
 // A previous machine-profile replacement could leave a missing point ID in the
 // representative TMC. Repair only if all surviving points belong to the exact
 // saved profile configuration and the missing ID occurs nowhere else in the DB.
-function repairCandidateLinks(database,{lineId='',areaId=''}={}){
+function repairCandidateLinks(database,{lineId='',areaId='',equipmentIds=null}={}){
+ const scope=equipmentIds===null?null:new Set(equipmentIds);
  const points=new Map((database.lubricationPoints||[]).map(p=>[p.id,p])),equipment=new Map((database.equipment||[]).map(e=>[e.id,e])),nodes=new Map((database.nodes||[]).map(n=>[n.id,n]));
  const missing=new Set((database.components||[]).flatMap(c=>(c.candidateCreatedPointIds||[]).filter(id=>!points.has(id)))),references=new Map();
  function visit(value,path=[]){if(typeof value==='string'){if(missing.has(value)){if(!references.has(value))references.set(value,[]);references.get(value).push(path)}}else if(Array.isArray(value))value.forEach((v,i)=>visit(v,[...path,i]));else if(value&&typeof value==='object')for(const [k,v] of Object.entries(value))visit(v,[...path,k]);}
@@ -146,7 +147,7 @@ function repairCandidateLinks(database,{lineId='',areaId=''}={}){
  const changes=[];
  for(const [index,c] of (database.components||[]).entries()){
   const ids=c.candidateCreatedPointIds||[],stale=ids.filter(id=>!points.has(id)),live=ids.filter(id=>points.has(id)).map(id=>points.get(id)),e=equipment.get(c.equipmentId);
-  if(!stale.length||!live.length||!e||c.candidateState!=='confirmed'||c.engineeringDecision||c.status==='retired'||lineId&&e.lineId!==lineId||areaId&&e.areaId!==areaId||global.LubricaPointAcceleration?.outOfScope?.(database,e))continue;
+  if(!stale.length||!live.length||!e||c.candidateState!=='confirmed'||c.engineeringDecision||c.status==='retired'||lineId&&e.lineId!==lineId||areaId&&e.areaId!==areaId||scope&&!scope.has(e.id)||global.LubricaPointAcceleration?.outOfScope?.(database,e))continue;
   const rootIds=new Set(live.map(p=>String(p.machineProfileOriginKey||'').split(':')[2]));if(rootIds.size!==1)continue;
   const root=equipment.get([...rootIds][0]);if(root?.machineProfileId!==PROFILE.id||!Array.isArray(root.pp53736Configuration?.createdPointIds))continue;
   const saved=new Set(root.pp53736Configuration.createdPointIds),prefix=`machine:${PROFILE.id}:${root.id}:`;
