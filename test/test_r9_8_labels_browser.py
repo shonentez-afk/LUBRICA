@@ -17,7 +17,7 @@ with sync_playwright() as pw:
     warning=('Подтверждённое тестовое предупреждение. '*45)+'ПОСЛЕДНЯЯ СТРОКА <script>test</script>'
     mat={'id':'M-QA','code':'GRE-QA','name':name,'kind':'Пластичная смазка','color':'#fff700','symbol':'▲','nlgi':'0','isoVg':'220','approved':True,'status':'active','labelWarnings':warning}
     tool={'id':'TOOL-QA','code':'GG-QA','name':'Синтетический шприц с длинным названием','type':'grease_gun','materialId':'M-QA','status':'active','calibrationDate':'2020-01-01','nextCalibrationDate':'2020-02-01','calibrationValue':5,'calibrationUnit':'г/качок'}
-    raw=page.evaluate("([mat,tool])=>{const d=LubricaCore.DatabaseSchema.createEmpty('Synthetic labels');d.materials=[mat,{...mat,id:'RETIRED',code:'GRE-OLD',name:'Synthetic retired',labelWarnings:'',approved:false,status:'retired'}];d.tools=[tool,{...tool,id:'UNBOUND',code:'GG-UNBOUND',materialId:null}];return JSON.stringify(d)}",[mat,tool])
+    raw=page.evaluate("([mat,tool])=>{const d=LubricaCore.DatabaseSchema.createEmpty('Synthetic labels');d.materials=[mat,{...mat,id:'RETIRED',code:'GRE-OLD',name:'Synthetic retired',labelWarnings:'',approved:false,status:'retired'},{id:'SHORT',code:'M1',name:'Масло 1',kind:'Масло',color:'#0020aa',symbol:'■',approved:true,status:'active'}];d.tools=[tool,{...tool,id:'UNBOUND',code:'GG-UNBOUND',materialId:null}];return JSON.stringify(d)}",[mat,tool])
     page.locator('#jsonFileInput').set_input_files({'name':'synthetic-labels.json','mimeType':'application/json','buffer':raw.encode()});page.wait_for_function('LubricaCore.State.isDemo()===false');page.locator('[data-view="materials"]').click()
     before=page.evaluate('JSON.stringify(LubricaCore.State.getDatabase())')
     def opened(selector):
@@ -28,6 +28,11 @@ with sync_playwright() as pw:
         assert el.evaluate("(el)=>[el,...el.querySelectorAll('*')].every(x=>x.scrollWidth<=x.clientWidth+1&&x.scrollHeight<=x.clientHeight+1)")
         assert el.evaluate("(el)=>{const r=el.getBoundingClientRect(),[a,b]=document.body.dataset.labelSize.split('x').map(Number);return r.width<=(a-1)*96/25.4&&r.height<=(b-1)*96/25.4}")
         assert w.locator('[data-label-print]').is_enabled()
+    w=opened('[data-print-material="SHORT"]')
+    assert w.locator('body').get_attribute('data-label-size')=='60x30'
+    w.locator('[data-label-format="60x30"]').click();fits(w)
+    assert 'Не смешивать без подтверждения совместимости.' in ' '.join(w.locator('.lubrica-label').inner_text().split())
+    w.emulate_media(media='print');fits(w);w.pdf(path=str(OUT/'compact-label.pdf'),prefer_css_page_size=True,print_background=True);w.close()
     w=opened('[data-print-material="M-QA"]');text=w.locator('.lubrica-label').inner_text()
     assert name in text and 'GRE-QA' in text and 'NLGI 0' in text and 'ISO VG 220' in text and warning.strip() in text
     assert w.locator('.lubrica-label script').count()==0

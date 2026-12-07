@@ -10,7 +10,7 @@ checks={
  'material label button':'data-print-material' in ui and '>Этикетка</button>' in ui,
  'tool label button':'data-print-tool' in ui and 'Сначала закрепите материал' in ui,
  'tool inherits material':"const m=kind==='tool'?material36(item.materialId):item" in ui and "color=labelColor36(m?.color)" in ui and "symbol=m?.symbol" in ui,
- 'format and measured fit':all(x in ui for x in ('data-label-format="60x30"','data-label-format="80x50"','data-label-format="100x70"','getBoundingClientRect().height/mm','print.disabled=!fits','body[data-fit="false"] .label-preview{display:none}')),
+ 'format and measured fit':all(x in ui for x in ('data-label-format="60x30"','data-label-format="80x50"','data-label-format="100x70"','getBoundingClientRect().height/mm',"label.classList.toggle('compact',width===60)",'align-items:start;min-height:190px','print.disabled=!fits','body[data-fit="false"] .label-preview{display:none}')),
  'no truncated label text':'text-overflow:ellipsis' not in ui[ui.index('function labelMarkup36('):ui.index('const TOOL_TYPES36=')] and 'overflow-wrap:anywhere' in ui,
  'specific warnings':'id="libMatLabelWarnings"' in ui and "labelWarnings:$('#libMatLabelWarnings').value.trim()" in ui and 'НЕ ПРИМЕНЯТЬ' in ui,
  'tool status and linked code':all(x in ui for x in ('toolCheck36','label-material-code','Калибровка просрочена','Проверка не подтверждена','Закреплённый СМ')),
