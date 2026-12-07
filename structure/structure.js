@@ -6,7 +6,7 @@ const Detail=global.LubricaStructureDetail;
 const Dialogs=global.LubricaEntityDialogs;
 const Wizard=global.LubricaPointWizard;
 const S=global.LubricaStructure=global.LubricaStructure||{};
-function render(){const d=C.db();if(!d)return;Tree.renderSummary(d);Tree.renderTree(d);Detail.render(d)}
+function render(){const d=C.db();if(!d)return;Tree.renderSummary(d);Tree.renderTree(d);Detail.render(d);global.LubricaStructureRecoveryUI?.mount?.(d)}
 
 function componentReferencedByPoint(d,component){const id=String(component?.id||'');if(!id)return false;return (d.lubricationPoints||[]).some(p=>String(p.componentBinding?.sourceComponentId||'')===id||String(p.candidateOriginKey||'').startsWith(`component:${id}:`))}
 function safelyDiscardableImportedComponents(d,equipmentId){const components=(d.components||[]).filter(v=>String(v.equipmentId)===String(equipmentId));if(!components.length)return [];const allowed=new Set(['rejected','excluded']);return components.every(c=>c.origin==='import'&&allowed.has(String(c.candidateState||''))&&!componentReferencedByPoint(d,c))?components:null}
@@ -37,6 +37,7 @@ function deletionBlockers(d,type,x){
   if((d.lubricationPoints||[]).some(v=>v.nodeId===x.id))out.push('есть точки смазки');
  }
  if(type==='lubricationPoint'&&(d.tasks||[]).some(v=>v.lubricationPointId===x.id))out.push('в точке есть мероприятия');
+ if(type==='lubricationPoint'&&(d.lubricationPoints||[]).some(p=>p.automaticLubricator?.targetPointId===x.id||(p.centralLubrication?.outlets||[]).some(o=>o.pointId===x.id)))out.push('точка связана с системой подачи смазки');
  if(type==='task'){
   if((d.routes||[]).some(r=>(r.taskIds||[]).some(id=>String(id)===String(x.id))))out.push('мероприятие включено в текущий маршрут');
   if((d.routeRevisions||[]).some(r=>(r.snapshot?.taskIds||[]).some(id=>String(id)===String(x.id))))out.push('мероприятие присутствует в истории ревизий');

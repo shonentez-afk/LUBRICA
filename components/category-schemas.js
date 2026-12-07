@@ -23,6 +23,7 @@ const field=(key,label,unit='',type='number',placeholder='')=>({key,label,unit,t
  {id:'wire_rope',fields:[field('diameterMm','Номинальный диаметр каната','мм'),field('construction','Конструкция','', 'text')]},
  {id:'oil_system',fields:[field('systemType','Тип масляной системы','', 'text'),field('workingVolumeLiters','Рабочий объём','л'),field('filterRatingMicron','Тонкость фильтрации','мкм')]},
  {id:'central_point',fields:[field('systemType','Тип централизованной системы','', 'text'),field('meteringType','Тип дозаторов / питателей','', 'text'),field('outletCount','Количество выходов','шт')]},
+ {id:'automatic_lubricator',fields:[field('capacityMl','Ёмкость','мл'),field('grade','Марка смазки','','text'),field('settingMaxMonths','Максимальная настройка','мес.'),field('maxPressureBar','Максимальное давление','бар'),field('maxGreaseLineMm','Максимальная длина линии смазки','мм')]},
  {id:'other',fields:[field('parameter1','Параметр 1','', 'text'),field('parameter2','Параметр 2','', 'text')]}
 ].forEach(x=>C.registerCategory(x));
 global.LubricaSystem?.registerModule?.('Component Category Schemas','ok','Специализированные карточки категорий');

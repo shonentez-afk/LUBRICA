@@ -22,14 +22,16 @@ const FAMILIES=Object.freeze({
  oscillating:{label:'Качающиеся механизмы',status:'EXISTING_REVIEW',constructor:'Oscillating Linkage Arrangement',priority:11},
  other:{label:'Остальное оборудование — требуется классификация',status:'SOURCE_REQUIRED',constructor:'Физическая конструкция не определена',priority:12}
 });
-function outOfScope(db,e){
- const ids=byId(db?.equipment);const visited=new Set();let cur=e,depth=0;
+function outOfScope(db,e,ids=byId(db?.equipment)){
+ const visited=new Set();let cur=e,depth=0;
  while(cur&&depth++<40&&!visited.has(String(cur.id))){
   if(/центрифуг|охлаждени|охлажден|маслян(?:ого|ый) туман|маслораспылител/i.test(norm(cur.name)))return true;
   visited.add(String(cur.id));cur=ids.get(String(cur.parentEquipmentId));
  }
  return false;
 }
+// Snapshot-scoped lookup for synchronous read-only analysis; never cache by database identity.
+function scopeChecker(db){const ids=byId(db?.equipment);return e=>outOfScope(db,e,ids);}
 function family(eq){
  const name=norm(eq?.name),type=norm(eq?.equipmentType);
  if(type==='conveyor'||/конвейер|транспорт[её]р/.test(name))return'conveyor';
@@ -71,7 +73,7 @@ function build(db){
  for(const t of tasks)add(tasksByPoint,t.lubricationPointId,t);
  const uniq=a=>Array.from(new Set(a.map(x=>String(x.id))));
  const rows=equipments.map(e=>{
-  const scope=outOfScope(db,e),group=groupLike(e,db),f=family(e),profile=FAMILIES[f];
+  const scope=outOfScope(db,e,machines),group=groupLike(e,db),f=family(e),profile=FAMILIES[f];
   const own=byOwner.get(String(e.id))||[],ps=pointsByOwner.get(String(e.id))||[];
   const rowComponents=own.map(c=>{
    const bound=uniq(linked.get(String(c.id))||[]),pointIds=bound.map(p=>String(p.id));
@@ -219,6 +221,6 @@ function applyBatchDecisions(db,sourceIds,action,params={}){
  return{database:working,results,preview:p};
 }
 API.previewBatchDecisions=previewBatchDecisions;API.applyBatchDecisions=applyBatchDecisions;
-API.FAMILIES=FAMILIES;API.family=family;API.outOfScope=outOfScope;API.audit=audit;
+API.FAMILIES=FAMILIES;API.family=family;API.outOfScope=outOfScope;API.scopeChecker=scopeChecker;API.audit=audit;
 API.csv=csv;API.previewWorkbook=previewWorkbook;
 })(window);

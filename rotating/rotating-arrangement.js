@@ -98,8 +98,8 @@ function preview(d,source,id,input){
  if(!selectedCount)warnings.push('Ни одной новой точки смазки не будет');
  return {allowed:errors.length===0,errors,warnings,selectedCount,status:!confirmed?'REVIEW':selectedCount?'CONFIRMED':'COUNT_CONFIRMED_NO_SERVICE'};
 }
-function commit(source,id,input){
- const current=db();if(!current)return {ok:false,errors:['База не загружена']};
+function prepare(current,source,id,input){
+ if(!current)return {ok:false,errors:['База не загружена']};
  const check=preview(current,source,id,input);if(!check.allowed)return {ok:false,...check};
  const d=Core?.DatabaseSchema?.clone?.(current)||JSON.parse(JSON.stringify(current));
  const record=sourceRecord(d,source,id),equipment=sourceEquipment(d,source,record);
@@ -137,9 +137,13 @@ function commit(source,id,input){
    sourceRef:x.bearingSourceId?{source:'component',id:x.bearingSourceId}:null,
    serviceAccessConfirmed:x.serviceAccessConfirmed})),sourceReference:sourceRef,
   createdPointIds:applied.createdPointIds||[],confirmedAt:check.selectedCount?updatedAt:null};
- Core.State.setDatabase(Core.Database?.normalize?.(d)||d);
- return {ok:true,status:check.status,createdPointIds:applied.createdPointIds||[],selectedCount:check.selectedCount};
+ return {ok:true,status:check.status,createdPointIds:applied.createdPointIds||[],selectedCount:check.selectedCount,database:d};
 }
+function commit(source,id,input){
+ const prepared=prepare(db(),source,id,input);if(!prepared.ok)return prepared;
+ const {database,...result}=prepared;Core.State.setDatabase(Core.Database?.normalize?.(database)||database);return result;
+}
+
 function open(source,id){
  const d=db(),record=sourceRecord(d||{},source,id),equipment=sourceEquipment(d||{},source,record);
  if(!record||!equipment||!isRotating(record,source)||outOfScope(d,equipment)){
@@ -202,6 +206,6 @@ function open(source,id){
  draw();dlg.showModal();
 }
 API.open=open;API.isRotating=isRotating;API.evidence=evidence;API.defaultSupportCount=defaultSupportCount;
-API.preview=preview;API.commit=commit;API.outOfScope=outOfScope;
+API.preview=preview;API.commit=commit;API.prepare=prepare;API.outOfScope=outOfScope;
 API.ensureManualComponents=ensureManualComponents;API.ROTATING_TYPES=ROTATING_TYPES;
 })(window);

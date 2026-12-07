@@ -41,34 +41,83 @@ function materialSymbolOptions36(selected=''){
  return `<option value="">Не задан</option>${extra}${MATERIAL_SYMBOLS36.map(x=>`<option value="${esc(x.value)}" ${x.value===selected?'selected':''}>${esc(x.value)} · ${esc(x.label)}</option>`).join('')}`;
 }
 function labelSafe36(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function labelColor36(v){return /^#[0-9a-f]{6}$/i.test(String(v||''))?String(v):'#555555'}
+function labelInk36(color){const rgb=color.slice(1).match(/../g).map(s=>parseInt(s,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]>.179?'#111111':'#ffffff'}
+function localDate36(d=new Date()){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+function validLabelDate36(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v}
+function labelDate36(v){return validLabelDate36(v)?v.split('-').reverse().join('.'):'Не указана'}
+function toolCheck36(t,today=localDate36()){
+ const status=t.status||'active',last=t.calibrationDate,next=t.nextCalibrationDate,cal=t.calibrationValue??t.gramsPerStroke,unit=t.calibrationUnit||(t.gramsPerStroke?'г/качок':'');
+ const result=(text,tone)=>({text,tone});
+ if(status==='retired')return result('Выведен из применения','danger');
+ if(status==='calibration')return result('На калибровке','review');
+ if(status!=='active')return result('Статус работы не подтверждён','review');
+ if(validLabelDate36(next)&&next<today)return result('Калибровка просрочена','danger');
+ if(!validLabelDate36(last)||!validLabelDate36(next)||last>today||next<last)return result('Проверка не подтверждена','review');
+ if(TOOL_TYPES36[t.type]?.calibration&&(!(Number(cal)>0)||!Number.isFinite(Number(cal))||!String(unit).trim()))return result('Данные калибровки неполные','review');
+ if(next===today)return result('Калибровка сегодня','review');
+ return result('Срок проверки не истёк','ready');
+}
+function materialWarning36(m){return !m?'Материал не закреплён':m.status==='retired'?'НЕ ПРИМЕНЯТЬ: материал выведен из применения':m.approved!==true?'НЕ ПРИМЕНЯТЬ до подтверждения допуска материала':!m.status||m.status==='active'?'':'НЕ ПРИМЕНЯТЬ до уточнения статуса материала'}
 function labelMarkup36(kind,item,material=null){
- const isTool=kind==='tool',m=isTool?material:item,color=m?.color||'#555555',symbol=m?.symbol||'●';
- const title=isTool?(item.name||TOOL_TYPES36[item.type]?.label||'Инструмент'):(item.name||'Материал');
- const code=item.code||item.id||'',matLine=isTool?(m?`${m.code||m.id||''} · ${m.name||''}`:'Материал не закреплён'):(item.kind||'Смазочный материал');
- const sub=isTool?[TOOL_TYPES36[item.type]?.label,item.serial?`№ ${item.serial}`:''].filter(Boolean).join(' · '):[item.manufacturer,item.nlgi?`NLGI ${item.nlgi}`:'',item.isoVg?`ISO VG ${item.isoVg}`:''].filter(Boolean).join(' · ');
- return `<div class="lubrica-label"><div class="label-mark" style="border-color:${labelSafe36(color)};color:${labelSafe36(color)}"><span>${labelSafe36(symbol)}</span></div><div class="label-body"><div class="label-code">${labelSafe36(code)}</div><div class="label-title">${labelSafe36(title)}</div><div class="label-material" style="border-left-color:${labelSafe36(color)}">${labelSafe36(matLine)}</div>${sub?`<div class="label-sub">${labelSafe36(sub)}</div>`:''}</div></div>`;
+ const isTool=kind==='tool',m=isTool?material:item,color=labelColor36(m?.color),symbol=m?.symbol||'—',ink=labelInk36(color),safe=labelSafe36;
+ const title=item.name||(isTool?TOOL_TYPES36[item.type]?.label||'Инструмент':'Материал'),code=item.code||item.id||'Не задан';
+ const field=(name,value,cls='')=>value==null||String(value).trim()===''?'':`<div class="label-field ${cls}"><span class="label-key">${safe(name)}</span> <span>${safe(value)}</span></div>`;
+ const materialCode=m?.code||m?.id||'Не задан',warning=materialWarning36(m),grade=[m?.nlgi!=null&&String(m.nlgi).trim()!==''?`NLGI ${m.nlgi}`:'',m?.isoVg!=null&&String(m.isoVg).trim()!==''?`ISO VG ${m.isoVg}`:''].filter(Boolean).join(' · ');
+ const mark=`<div class="label-mark" style="background:${color};color:${ink}"><span>${safe(symbol)}</span></div>`;
+ let content='',warnings=[];
+ if(isTool){const check=toolCheck36(item),cal=item.calibrationValue??item.gramsPerStroke,unit=item.calibrationUnit||(item.gramsPerStroke?'г/качок':'');
+  content=`<div class="label-assigned"><div class="label-key">Закреплённый СМ</div><div class="label-material-code">${safe(materialCode)}</div><div>${safe(m?.name||'Материал не закреплён')}</div></div>${field('ID',item.id&&item.id!==code?item.id:'')}${field('Проверка',check.text,'label-check '+check.tone)}<div class="label-pair">${field('Проверена',labelDate36(item.calibrationDate))}${field('Следующая',labelDate36(item.nextCalibrationDate))}</div>${Number(cal)>0&&Number.isFinite(Number(cal))?field('Дозировка / калибровка',[cal,unit].filter(Boolean).join(' ')):''}`;
+  if(check.tone!=='ready')warnings.push(check.tone==='danger'||item.status==='calibration'?'Не использовать до устранения замечания.':'Перед применением уточнить состояние проверки.');
+  warnings.push('Только для закреплённого СМ. Не смешивать без подтверждения совместимости.');
+ }else{
+  content=`${field('Тип',item.kind||'Смазочный материал')}${field('Производитель',item.manufacturer)}${field('Класс',grade)}`;
+  warnings.push('Не смешивать без подтверждения совместимости.');
+ }
+ if(warning)warnings.unshift(warning);
+ if(m?.labelWarnings&&String(m.labelWarnings).trim())warnings.push(String(m.labelWarnings).trim());
+ return `<article class="lubrica-label" data-label-kind="${isTool?'tool':'material'}" style="--mark-color:${color}"><header class="label-head">${mark}<div class="label-heading"><div class="label-kind">${isTool?'ИНСТРУМЕНТ':'МАТЕРИАЛ / ТАРА'}</div><div class="label-code">${safe(code)}</div></div></header><div class="label-body"><div class="label-title">${safe(title)}</div>${content}<div class="label-warnings"><div class="label-key">Предупреждения</div>${warnings.map(x=>`<div>${safe(x)}</div>`).join('')}</div></div></article>`;
 }
 function printLubricationLabel36(kind,item){
  const m=kind==='tool'?material36(item.materialId):item;
- const w=window.open('','_blank','width=720,height=520');
+ if(!m){toast('Сначала закрепите материал за инструментом.','warn');return}
+ const w=window.open('','_blank','width=820,height=740');
  if(!w){toast('Браузер заблокировал окно печати. Разрешите всплывающие окна для этого файла.','warn');return}
  const title=kind==='tool'?'Этикетка инструмента':'Этикетка материала';
  w.document.open();
- w.document.write(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>${title}</title><style>
- @page{size:60mm 30mm;margin:0}
- *{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;font-family:"Segoe UI",Arial,sans-serif}
- body{width:60mm;height:30mm;display:flex;align-items:stretch;justify-content:stretch}
- .lubrica-label{width:60mm;height:30mm;border:0.35mm solid #20272b;display:grid;grid-template-columns:15mm 1fr;overflow:hidden;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
- .label-mark{display:grid;place-items:center;border-right:2.3mm solid;background:#fff;font-weight:900}
- .label-mark span{font-size:10mm;line-height:1}
- .label-body{padding:2.2mm 2.4mm 1.8mm;min-width:0;display:flex;flex-direction:column}
- .label-code{font-size:3.5mm;font-weight:900;letter-spacing:.08em;line-height:1.05}
- .label-title{font-size:3.4mm;font-weight:800;line-height:1.1;margin-top:1.1mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .label-material{font-size:2.75mm;font-weight:800;line-height:1.2;margin-top:1.7mm;padding-left:1.5mm;border-left:1.3mm solid;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .label-sub{font-size:2.2mm;line-height:1.15;margin-top:auto;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- @media screen{body{margin:20px auto;box-shadow:0 4px 20px rgba(0,0,0,.18)}}
- </style></head><body>${labelMarkup36(kind,item,m)}<script>window.onload=()=>{setTimeout(()=>window.print(),120)}<\/script></body></html>`);
+ w.document.write(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>${title}</title><style id="label-page-style">@page{size:60mm 30mm;margin:1mm}</style><style>
+ *{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#161c23;font-family:"Segoe UI",Arial,sans-serif}
+ .label-controls{padding:16px;border-bottom:1px solid #d5dce2;background:#f4f6f8;font-size:14px;line-height:1.45}
+ .label-controls h1{font-size:20px;margin:0 0 8px}.label-controls p{margin:8px 0}.label-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.label-actions button{font:inherit;padding:8px 12px;border:1px solid #9da9b4;border-radius:6px;background:white;color:#18232c;cursor:pointer}.label-actions button[aria-pressed="true"]{border-color:#185a81;background:#e6f0f7;font-weight:700}.label-actions button[data-label-print]{background:#184e70;color:white;border-color:#184e70}.label-actions button:disabled{opacity:.5;cursor:not-allowed}
+ .label-preview{padding:18px;overflow:auto;background:#e8edf1;display:grid;justify-items:center;align-items:start;min-height:190px}
+ .lubrica-label{width:58mm;border:.3mm solid #20272b;background:#fff;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact;overflow-wrap:anywhere;white-space:pre-wrap;font-size:2.6mm;line-height:1.23;min-width:0}
+ .label-head{display:grid;grid-template-columns:10mm minmax(0,1fr);align-items:stretch;border-bottom:.7mm solid var(--mark-color);white-space:normal}
+ .label-mark{display:grid;place-items:center;min-height:10mm;font-size:6mm;line-height:1;font-weight:900;padding:.7mm;overflow-wrap:anywhere}
+ .label-heading{padding:1mm 1.8mm;min-width:0}.label-kind{font-size:2mm;font-weight:700;letter-spacing:.04em}.label-code{font-size:4.5mm;font-weight:900;line-height:1.05;overflow-wrap:anywhere}
+ .label-body{padding:1.3mm 1.8mm 1.6mm;display:grid;gap:.8mm;min-width:0;align-content:start}.label-title{font-size:3.2mm;font-weight:800;line-height:1.16}.label-key{font-weight:700}.label-field{min-width:0}.label-pair{display:flex;flex-wrap:wrap;column-gap:3mm;row-gap:.5mm;align-items:start}.label-pair .label-field{max-width:100%}.label-assigned{padding:1mm 1.3mm;border:.25mm solid #9aa8b2;border-left:1.1mm solid var(--mark-color);display:grid;gap:.6mm}.label-material-code{font-size:3.8mm;font-weight:900;line-height:1.1}.label-check{font-weight:700}.label-check.danger{color:#8f1414}.label-check.review{color:#6e4700}.label-warnings{border-top:.25mm solid #b6bec4;padding-top:.8mm;font-size:2.5mm;display:grid;gap:.55mm}.label-print-blocked{display:none}
+ .lubrica-label.compact .label-head{grid-template-columns:8mm minmax(0,1fr);border-bottom:.5mm solid var(--mark-color)}.lubrica-label.compact .label-mark{min-height:7mm;font-size:4.7mm}.lubrica-label.compact .label-heading{padding:.4mm 1mm}.lubrica-label.compact .label-code{font-size:3.8mm}.lubrica-label.compact .label-body{padding:.65mm 1.1mm;gap:.3mm}.lubrica-label.compact .label-warnings{padding-top:.35mm;gap:.2mm}
+ @media print{.label-controls{display:none}.label-preview{display:block;padding:0;margin:0;background:white;min-height:0;overflow:visible}.lubrica-label{margin:0;box-shadow:none}body[data-fit="false"] .label-preview{display:none}body[data-fit="false"] .label-print-blocked{display:block;font:12pt Arial}}
+ </style></head><body data-fit="false"><section class="label-controls"><h1>${title}</h1><p>Размер этикетки (мм). Авто выбирает минимальный подходящий формат, длинные записи увеличивают высоту.</p><div class="label-actions"><button type="button" data-label-format="auto" aria-pressed="true">Авто</button><button type="button" data-label-format="60x30" aria-pressed="false">60×30</button><button type="button" data-label-format="80x50" aria-pressed="false">80×50</button><button type="button" data-label-format="100x70" aria-pressed="false">100×70</button><button type="button" data-label-print disabled>Печать</button></div><p data-label-result role="status">Проверка размера…</p><p>В диалоге принтера выберите соответствующий размер бумаги, масштаб 100% и отключите колонтитулы. Внутренняя идентификация не заменяет маркировку производителя и паспорт безопасности (SDS).</p></section><div class="label-preview">${labelMarkup36(kind,item,m)}</div><div class="label-print-blocked">Этикетка не помещается. Выберите подходящий формат и повторите печать.</div></body></html>`);
  w.document.close();
+ const doc=w.document,label=doc.querySelector('.lubrica-label'),status=doc.querySelector('[data-label-result]'),print=doc.querySelector('[data-label-print]'),formats=[{w:60,h:30},{w:80,h:50},{w:100,h:70}],mm=96/25.4;
+ let chosen='auto';
+ function natural(width){label.classList.toggle('compact',width===60);label.style.width=(width-2)+'mm';label.style.minHeight='0';return label.getBoundingClientRect().height/mm;}
+ function layout(){if(w.closed)return;let size,required;
+  if(chosen==='auto'){
+   for(const f of formats){required=natural(f.w);if(required<=f.h-2.6){size=f;break}}
+   if(!size){required=natural(100);size={w:100,h:Math.max(70,Math.ceil(required+3))};}
+  }else{size=formats.find(f=>`${f.w}x${f.h}`===chosen);required=natural(size.w)}
+  const fits=required<=size.h-2.6;
+  label.style.minHeight=(fits?size.h-2.6:0)+'mm';
+  doc.getElementById('label-page-style').textContent=`@page{size:${size.w}mm ${size.h}mm;margin:1mm}`;
+  doc.body.dataset.fit=String(fits);doc.body.dataset.labelSize=`${size.w}x${size.h}`;
+  print.disabled=!fits;
+  status.textContent=fits?`Размер печати: ${size.w} × ${size.h} мм. Весь текст помещается.`:`Формат ${size.w} × ${size.h} мм слишком мал. Требуется высота не менее ${Math.ceil(required+3)} мм при этой ширине. Выберите «Авто» или больший формат.`;
+  doc.querySelectorAll('[data-label-format]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.labelFormat===chosen)));
+ }
+ doc.querySelectorAll('[data-label-format]').forEach(b=>b.onclick=()=>{chosen=b.dataset.labelFormat;layout()});
+ print.onclick=()=>{layout();if(!print.disabled)w.print()};
+ layout();if(doc.fonts?.ready)doc.fonts.ready.then(layout);
 }
 const TOOL_TYPES36={
  grease_gun:{label:'Ручной шприц',prefix:'GG',material:'grease',calibration:'г/качок',applications:'Подшипники, шарниры, втулки'},
@@ -130,7 +179,7 @@ function materialDialog36(view,item=null){
  {label:edit?'Сохранить':'Добавить',kind:'primary',run:()=>{
    const name=$('#libMatName').value.trim(),kind=$('#libMatKind').value;if(!name){toast('Введите наименование материала','warn');return false}
    const x=item||{},code=item?.code||nextDisplayCode36(matPrefix37(kind),d.materials);
-   Object.assign(x,{id:x.id||LubricaCore.IDs.nextFrom(d.materials,'MAT',4),code,name,kind,manufacturer:$('#libMatManufacturer').value.trim(),productCode:$('#libMatProductCode').value.trim(),nlgi:$('#libMatNlgi').value.trim(),isoVg:$('#libMatIsoVg').value.trim(),thickener:$('#libMatThickener').value.trim(),baseOil:$('#libMatBaseOil').value.trim(),baseViscosity40:$('#libMatVis40').value.trim(),density:$('#libMatDensity').value.trim(),densitySource:$('#libMatDensitySource').value.trim(),sourceReference:$('#libMatSourceReference').value.trim(),tempMin:$('#libMatTmin').value.trim(),tempMax:$('#libMatTmax').value.trim(),foodGrade:$('#libMatFood').checked,ep:$('#libMatEP').checked,waterResistance:$('#libMatWater').value,packageSize:$('#libMatPackage').value.trim(),packageUnit:$('#libMatPackageUnit').value,color:$('#libMatColor').value||'#e6a42a',symbol:$('#libMatSymbol').value,approved:$('#libMatApproved').checked,status:$('#libMatStatus').value,notes:$('#libMatNotes').value.trim()});
+   Object.assign(x,{id:x.id||LubricaCore.IDs.nextFrom(d.materials,'MAT',4),code,name,kind,manufacturer:$('#libMatManufacturer').value.trim(),productCode:$('#libMatProductCode').value.trim(),nlgi:$('#libMatNlgi').value.trim(),isoVg:$('#libMatIsoVg').value.trim(),thickener:$('#libMatThickener').value.trim(),baseOil:$('#libMatBaseOil').value.trim(),baseViscosity40:$('#libMatVis40').value.trim(),density:$('#libMatDensity').value.trim(),densitySource:$('#libMatDensitySource').value.trim(),sourceReference:$('#libMatSourceReference').value.trim(),tempMin:$('#libMatTmin').value.trim(),tempMax:$('#libMatTmax').value.trim(),foodGrade:$('#libMatFood').checked,ep:$('#libMatEP').checked,waterResistance:$('#libMatWater').value,packageSize:$('#libMatPackage').value.trim(),packageUnit:$('#libMatPackageUnit').value,color:$('#libMatColor').value||'#e6a42a',symbol:$('#libMatSymbol').value,approved:$('#libMatApproved').checked,status:$('#libMatStatus').value,labelWarnings:$('#libMatLabelWarnings').value.trim(),notes:$('#libMatNotes').value.trim()});
    if(!item)d.materials.push(x);LubricaCore.State.setDatabase(d);state=LubricaCore.Database.toLegacy(d);renderMaterials(view);toast(edit?'Материал изменён':`Материал добавлен: ${code}`)
  }}],`<div class="catalog-editor-form material-editor-form"><div class="form-grid"><label>Номер<input id="libMatCode" value="${esc(initialCode)}" readonly></label><label>Тип<select id="libMatKind">${Object.keys(MATERIAL_KINDS37).map(k=>`<option ${k===initialKind?'selected':''}>${esc(k)}</option>`).join('')}</select></label></div>
  <label class="catalog-span-2">Наименование *<input id="libMatName" value="${esc(item?.name||'')}"></label>
@@ -142,6 +191,7 @@ function materialDialog36(view,item=null){
  <div class="form-grid"><label>Цвет маркировки<input id="libMatColor" type="color" value="${esc(item?.color||'#e6a42a')}"></label><label>Символ / маркировка<select id="libMatSymbol">${materialSymbolOptions36(item?.symbol||'')}</select><small class="field-help">Выберите отдельный символ для визуального различения материала и закреплённого инструмента.</small></label></div>
  <div class="check-grid catalog-span-4"><label class="checkline"><input id="libMatEP" type="checkbox" ${item?.ep?'checked':''}> EP / противозадирные свойства</label><label class="checkline"><input id="libMatFood" type="checkbox" ${item?.foodGrade?'checked':''}> Пищевой допуск</label><label class="checkline"><input id="libMatApproved" type="checkbox" ${item?.approved!==false?'checked':''}> Разрешён к применению</label></div>
  <label class="catalog-span-2">Статус<select id="libMatStatus"><option value="active" ${item?.status!=='retired'?'selected':''}>Активный</option><option value="retired" ${item?.status==='retired'?'selected':''}>Выведен из применения</option></select></label>
+ <label class="catalog-span-4">Предупреждения на этикетке<textarea id="libMatLabelWarnings" rows="3" placeholder="По паспорту безопасности (SDS), инструкции производителя или правилам предприятия">${esc(item?.labelWarnings||'')}</textarea><small class="field-help">Только подтверждённые предупреждения. Этикетка не заменяет обязательную маркировку производителя.</small></label>
  <label class="catalog-span-4">Примечание<textarea id="libMatNotes" rows="2">${esc(item?.notes||'')}</textarea></label></div>`);
  if(!edit)$('#libMatKind').onchange=()=>{$('#libMatCode').value=nextDisplayCode36(matPrefix37($('#libMatKind').value),d.materials)}
 }
@@ -170,12 +220,12 @@ function renderMaterials(view){
  const d=db36();if(!d)return;const tab=view.dataset.libraryTab||'materials',q=(view.dataset.librarySearch||'').toLowerCase(),filter=view.dataset.libraryFilter||'all';
  const mats=(d.materials||[]).filter(m=>(filter==='all'||m.kind===filter)&&(!q||`${m.code} ${m.name} ${m.kind} ${m.manufacturer||''} ${m.isoVg||''} ${m.nlgi||''}`.toLowerCase().includes(q)));
  const tools=(d.tools||[]).filter(t=>(filter==='all'||t.type===filter)&&(!q||`${t.code} ${t.name} ${TOOL_TYPES36[t.type]?.label||''} ${t.manufacturer||''} ${t.model||''}`.toLowerCase().includes(q)));
- const activeM=(d.materials||[]).filter(m=>m.status!=='retired').length, activeT=(d.tools||[]).filter(t=>t.status!=='retired').length, due=(d.tools||[]).filter(t=>t.nextCalibrationDate&&new Date(t.nextCalibrationDate)<new Date()).length;
+ const activeM=(d.materials||[]).filter(m=>m.status!=='retired').length, activeT=(d.tools||[]).filter(t=>t.status!=='retired').length, due=(d.tools||[]).filter(t=>toolCheck36(t).text==='Калибровка просрочена').length;
  view.innerHTML=`<section class="module-page"><div class="module-header"><div><span class="eyebrow">СПРАВОЧНИКИ</span><h1>Материалы и оборудование для смазки</h1><p>Единая библиотека материалов, средств подачи, чистого хранения и контроля.</p></div></div>
  <div class="library-summary"><div><small>Материалов</small><strong>${activeM}</strong></div><div><small>Инструментов</small><strong>${activeT}</strong></div><div><small>Просрочена калибровка</small><strong>${due}</strong></div></div>
  <div class="library-tabs"><button class="library-tab ${tab==='materials'?'active':''}" data-lib-tab="materials">Материалы</button><button class="library-tab ${tab==='tools'?'active':''}" data-lib-tab="tools">Инструменты и оборудование</button></div>
  <div class="library-toolbar"><input id="librarySearch" class="library-search" placeholder="Поиск по справочнику..." value="${esc(view.dataset.librarySearch||'')}"><select id="libraryFilter"><option value="all">Все типы</option>${tab==='materials'?Object.keys(MATERIAL_KINDS37).map(k=>`<option ${filter===k?'selected':''}>${esc(k)}</option>`).join(''):Object.entries(TOOL_TYPES36).map(([k,v])=>`<option value="${k}" ${filter===k?'selected':''}>${esc(v.label)}</option>`).join('')}</select><button class="btn primary" id="libraryAdd">${tab==='materials'?'+ Материал':'+ Оборудование'}</button></div>
- <div class="library-card-list">${tab==='materials'?mats.map(m=>`<div class="library-card library-card-rich"><span class="material-chip"><i class="material-color-dot" style="background:${esc(m.color||'#999')}"></i><span class="material-symbol-badge" style="color:${esc(m.color||'#555')};border-color:${esc(m.color||'#555')}">${esc(m.symbol||'●')}</span><span><strong>${esc(m.code||m.id)} · ${esc(m.name)}</strong><small>${esc(m.manufacturer||'Без производителя')} · ${esc(m.kind||'Материал')}</small></span></span><span><strong>${m.nlgi?`NLGI ${esc(m.nlgi)}`:m.isoVg?`ISO VG ${esc(m.isoVg)}`:'—'}</strong><small>${esc(m.thickener||m.baseOil||'')}</small></span><span>${m.approved!==false?'<span class="status-pill ready">Разрешён</span>':'<span class="status-pill review">Проверить</span>'}<small>${materialUsage36(d,m.id)} мероприятий</small></span><span><small>${m.tempMin||m.tempMax?`${esc(m.tempMin||'…')}…${esc(m.tempMax||'…')} °C`:''}</small></span><span class="actions"><button class="btn ghost" data-print-material="${esc(m.id)}">Этикетка</button><button class="btn ghost" data-edit-material="${esc(m.id)}">Открыть</button></span></div>`).join('')||'<div class="all-good">Материалы не найдены</div>':tools.map(t=>{const m=material36(t.materialId),def=TOOL_TYPES36[t.type]||TOOL_TYPES36.general,cal=t.calibrationValue??t.gramsPerStroke,over=t.nextCalibrationDate&&new Date(t.nextCalibrationDate)<new Date();return `<div class="library-card library-card-rich"><span class="tool-ident"><span class="material-symbol-badge tool-material-mark ${m?'':'unbound'}" style="${m?`color:${esc(m.color||'#555')};border-color:${esc(m.color||'#555')}`:''}">${m?esc(m.symbol||'●'):'—'}</span><span><strong>${esc(t.code||t.id)} · ${esc(t.name||def.label)}</strong><small>${esc(def.label)}${t.manufacturer?` · ${esc(t.manufacturer)}`:''}</small></span></span><span><strong>${m?`${esc(m.code||'')} · ${esc(m.name)}`:'Без закрепления'}</strong><small>${m?`Маркировка: ${esc(m.symbol||'●')} · ${esc(m.color||'#555')}`:''}${cal?`${m?' · ':''}${esc(cal)} ${esc(t.calibrationUnit||def.calibration||'')}`:'Без калибровки'}</small></span><span>${over?'<span class="status-pill danger">Калибровка просрочена</span>':t.status==='calibration'?'<span class="status-pill review">На калибровке</span>':'<span class="status-pill ready">В работе</span>'}<small>${toolUsage36(d,t.id)} мероприятий</small></span><span><small>${t.nextCalibrationDate?`След.: ${esc(t.nextCalibrationDate)}`:esc(t.location||'')}</small></span><span class="actions"><button class="btn ghost" data-print-tool="${esc(t.id)}" ${m?'':'disabled'} title="${m?'Печать этикетки с маркировкой закреплённого материала':'Сначала закрепите материал'}">Этикетка</button><button class="btn ghost" data-edit-tool="${esc(t.id)}">Открыть</button></span></div>`}).join('')||'<div class="all-good">Оборудование не найдено</div>'}</div></section>`;
+ <div class="library-card-list">${tab==='materials'?mats.map(m=>`<div class="library-card library-card-rich"><span class="material-chip"><i class="material-color-dot" style="background:${esc(m.color||'#999')}"></i><span class="material-symbol-badge" style="background:${labelColor36(m.color)};color:${labelInk36(labelColor36(m.color))};border-color:${labelColor36(m.color)}">${esc(m.symbol||'—')}</span><span><strong>${esc(m.code||m.id)} · ${esc(m.name)}</strong><small>${esc(m.manufacturer||'Без производителя')} · ${esc(m.kind||'Материал')}</small></span></span><span><strong>${m.nlgi?`NLGI ${esc(m.nlgi)}`:m.isoVg?`ISO VG ${esc(m.isoVg)}`:'—'}</strong><small>${esc(m.thickener||m.baseOil||'')}</small></span><span>${m.approved!==false?'<span class="status-pill ready">Разрешён</span>':'<span class="status-pill review">Проверить</span>'}<small>${materialUsage36(d,m.id)} мероприятий</small></span><span><small>${m.tempMin||m.tempMax?`${esc(m.tempMin||'…')}…${esc(m.tempMax||'…')} °C`:''}</small></span><span class="actions"><button class="btn ghost" data-print-material="${esc(m.id)}">Этикетка</button><button class="btn ghost" data-edit-material="${esc(m.id)}">Открыть</button></span></div>`).join('')||'<div class="all-good">Материалы не найдены</div>':tools.map(t=>{const m=material36(t.materialId),def=TOOL_TYPES36[t.type]||TOOL_TYPES36.general,cal=t.calibrationValue??t.gramsPerStroke,check=toolCheck36(t);return `<div class="library-card library-card-rich"><span class="tool-ident"><span class="material-symbol-badge tool-material-mark ${m?'':'unbound'}" style="${m?`background:${labelColor36(m.color)};color:${labelInk36(labelColor36(m.color))};border-color:${labelColor36(m.color)}`:''}">${m?esc(m.symbol||'—'):'—'}</span><span><strong>${esc(t.code||t.id)} · ${esc(t.name||def.label)}</strong><small>${esc(def.label)}${t.manufacturer?` · ${esc(t.manufacturer)}`:''}</small></span></span><span><strong>${m?`${esc(m.code||'')} · ${esc(m.name)}`:'Без закрепления'}</strong><small>${m?`Маркировка: ${esc(m.symbol||'—')} · ${esc(m.color||'#555')}`:''}${cal?`${m?' · ':''}${esc(cal)} ${esc(t.calibrationUnit||def.calibration||'')}`:'Без калибровки'}</small></span><span><span class="status-pill ${check.tone}">${esc(check.text)}</span><small>${toolUsage36(d,t.id)} мероприятий</small></span><span><small>${t.nextCalibrationDate?`След.: ${esc(t.nextCalibrationDate)}`:esc(t.location||'')}</small></span><span class="actions"><button class="btn ghost" data-print-tool="${esc(t.id)}" ${m?'':'disabled'} title="${m?'Печать этикетки с маркировкой закреплённого материала':'Сначала закрепите материал'}">Этикетка</button><button class="btn ghost" data-edit-tool="${esc(t.id)}">Открыть</button></span></div>`}).join('')||'<div class="all-good">Оборудование не найдено</div>'}</div></section>`;
  view.querySelectorAll('[data-lib-tab]').forEach(b=>b.onclick=()=>{view.dataset.libraryTab=b.dataset.libTab;view.dataset.libraryFilter='all';renderMaterials(view)});$('#libraryAdd').onclick=()=>tab==='materials'?materialDialog36(view):toolDialog36(view);$('#librarySearch').oninput=e=>{view.dataset.librarySearch=e.target.value;renderMaterials(view)};$('#libraryFilter').onchange=e=>{view.dataset.libraryFilter=e.target.value;renderMaterials(view)};view.querySelectorAll('[data-print-material]').forEach(b=>b.onclick=()=>{const m=item36(d.materials,b.dataset.printMaterial);if(m)printLubricationLabel36('material',m)});view.querySelectorAll('[data-print-tool]').forEach(b=>b.onclick=()=>{const tool=item36(d.tools,b.dataset.printTool);if(tool)printLubricationLabel36('tool',tool)});view.querySelectorAll('[data-edit-material]').forEach(b=>b.onclick=()=>materialDialog36(view,item36(d.materials,b.dataset.editMaterial)));view.querySelectorAll('[data-edit-tool]').forEach(b=>b.onclick=()=>toolDialog36(view,item36(d.tools,b.dataset.editTool)))
 }
 
@@ -193,6 +243,7 @@ window.LubricaMaterials=Object.freeze({
   refreshToolSelector:refreshToolSelector36,
   symbols:MATERIAL_SYMBOLS36,
   printLabel:printLubricationLabel36,
-  labelMarkup:labelMarkup36
+  labelMarkup:labelMarkup36,
+  toolCheck:toolCheck36
 });
 window.renderMaterials=renderMaterials;

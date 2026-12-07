@@ -1,0 +1,46 @@
+(function(W){
+'use strict';
+// R9.4: read-only, scoped coverage. A classified TMC or an existing point
+// is not proof of completeness. No default machine quantities or approval.
+const arr=v=>Array.isArray(v)?v:[],txt=v=>String(v??'').trim(),norm=v=>txt(v).toLowerCase(),by=a=>new Map(arr(a).map(v=>[v.id,v]));
+const labels=Object.freeze({conflict:'Конфликты связей и подачи',physical:'Конструкция и количество',tmc:'Неразобранные ТМЦ',norms:'Нормы и утверждение',empty:'Без точек / мероприятий',context:'Конструктивный контекст'});
+const direct=new Set(['regrease','lubricant_apply','lubrication_service']);
+const active=t=>norm(t.approvalStatus)!=='disabled'&&!t.obsoleteByBearingPolicy&&!t.obsoleteByMotorPolicy;
+function inspect(d,scope={type:'project'}){
+ try{
+  const R=W.LubricaStructureRecovery,A=W.LubricaPlantCompletion,ids=R.scopeIds(d,scope),base=R.inspect(d,scope),report=A.audit(d);if(!report.ok)throw Error(report.errors.join('; '));
+  const eq=by(d.equipment),pts=by(d.lubricationPoints),qa=W.LubricaProgramQA.audit(d),readiness=by(arr(qa.taskCompletion?.items).map(x=>({...x,id:x.taskId}))),records=[],seen=new Set(),machines=base.rows.filter(r=>!['outside','container'].includes(r.status));
+  const allowed=new Set(base.rows.filter(r=>r.status!=='outside').map(r=>r.id));
+  const allInScope=eid=>allowed.has(eid);
+  const add=(eid,kind,entity,id,label,detail)=>{if(!allInScope(eid)&&!(scope.type==='project'&&!eq.has(eid)))return;const key=JSON.stringify([eid,kind,entity,id,label]);if(seen.has(key))return;seen.add(key);const e=eq.get(eid);records.push({equipmentId:eid,code:e?.externalCode||eid||'—',equipmentName:e?.name||'Оборудование не найдено',kind,entity,id,label,detail:txt(detail)});};
+  const pointTasks=new Map();for(const t of d.tasks){if(!pointTasks.has(t.lubricationPointId))pointTasks.set(t.lubricationPointId,[]);pointTasks.get(t.lubricationPointId).push(t);}
+  for(const r of machines){
+   // Questions from the native construction families; even a partially built
+   // machine is not silently treated as completed.
+   for(const q of r.questions)if(!/^Проверить нормы и мероприятия/.test(q))add(r.id,'physical','equipment',r.id,q,'Сверить фактическую схему выбранной машины');
+   if(!r.points&&!r.childPoints&&r.status!=='native'&&r.applicable)add(r.id,'empty','equipment',r.id,'Нет созданных точек','Требуется определить фактические обслуживаемые места. Нулевое число точек не доказывает отсутствие обслуживания.');
+   if(r.status==='review')add(r.id,'physical','equipment',r.id,'Не определён профиль конструкции','Проверьте назначение, состав и обслуживаемость');
+   const e=eq.get(r.id);if(r.status==='native'&&!r.points&&!r.childPoints&&e?.fanBearingArrangement?.readiness?.code!=='NO_SEPARATE_FAN_BEARINGS')add(r.id,'physical','equipment',r.id,'Проверить штатную схему','Нет точек в машине и её дочерних объектах; наличие или отсутствие обслуживания необходимо подтвердить.');
+  }
+  for(const r of report.rows){
+   if(r.status==='conflict')add(r.equipmentId,'conflict',r.source,r.id,r.name,r.reason||r.action);
+   else if(r.source==='component'&&['constructor_review','point_review','clarify'].includes(r.status))add(r.equipmentId,'tmc',r.source,r.id,r.name,r.action+' · '+r.reason);
+   else if(r.source==='component'&&['context_proposal','excluded_proposal'].includes(r.status))add(r.equipmentId,'context',r.source,r.id,r.name,r.action+' · '+r.reason);
+  }
+  for(const p of d.lubricationPoints){if(!allInScope(p.equipmentId))continue;if(!arr(pointTasks.get(p.id)).length)add(p.equipmentId,'empty','lubricationPoint',p.id,p.name,'У точки отсутствует мероприятие');}
+  for(const t of d.tasks){const r=readiness.get(t.id),p=pts.get(t.lubricationPointId);if(!active(t)||r?.status==='ready')continue;if(r?.status==='disabled')continue;add(p?.equipmentId||'','norms','task',t.id,[p?.name,t.operation].filter(Boolean).join(' · ')||t.id,r?arr(r.steps).filter(x=>!x.ok).map(x=>x.label).join(', ')||r.next?.reason||r.next?.label:'Проверить связь и готовность мероприятия');}
+  // Detect existing overlaps, even if they predate R9.4. No automatic task
+  // disabling, reassignments, or alteration of the saved central configuration.
+  const used=new Map();for(const p of d.lubricationPoints){const outs=arr(p.centralLubrication?.outlets);if(outs.length&&new Set(outs.map(o=>norm(o.portId))).size!==outs.length)add(p.equipmentId,'conflict','lubricationPoint',p.id,p.name,'Повторный идентификатор выхода дозатора');const balance=p.centralLubrication?.calculation?.balancePercent;if(Number.isFinite(balance)&&Math.abs(balance)>10)add(p.equipmentId,'norms','lubricationPoint',p.id,p.name,'Отклонение подачи от потребности: '+balance+'%. Диагностический порог, не допустимая инженерная норма.');for(const o of outs){if(!used.has(o.pointId))used.set(o.pointId,[]);used.get(o.pointId).push({p,o});}}
+  for(const [id,links] of used){const p=pts.get(id);for(const x of links){const owner=eq.get(x.p.equipmentId),target=eq.get(p?.equipmentId);if(!p||!owner||!target||owner.lineId!==target.lineId||owner.areaId!==target.areaId||p.category==='central_point')add(x.p.equipmentId,'conflict','lubricationPoint',x.p.id,x.p.name,'Выход '+x.o.portId+' ссылается на отсутствующую или неподходящую точку');if(links.length>1)add(x.p.equipmentId,'conflict','lubricationPoint',x.p.id,x.p.name,'Одна физическая точка '+id+' связана с несколькими выходами');if(p&&arr(pointTasks.get(id)).some(t=>active(t)&&direct.has(t.activityType)))add(x.p.equipmentId,'conflict','lubricationPoint',x.p.id,x.p.name,'Связанная точка '+id+' имеет отдельное действующее мероприятие подачи; сверить отсутствие двойного обслуживания');}}
+  const counts=Object.fromEntries(Object.keys(labels).map(k=>[k,records.filter(r=>r.kind===k).length])),withGaps=new Set(records.map(r=>r.equipmentId)),rank=Object.keys(labels);records.sort((a,b)=>rank.indexOf(a.kind)-rank.indexOf(b.kind)||a.code.localeCompare(b.code)||a.label.localeCompare(b.label));
+  const s={machines:machines.length,withoutDirectPoints:machines.filter(r=>!r.points).length,points:base.summary.points,withDetectedGaps:machines.filter(r=>withGaps.has(r.id)).length,withoutDetectedGaps:machines.filter(r=>!withGaps.has(r.id)).length,unattached:records.filter(r=>!eq.has(r.equipmentId)).length,counts};
+  return{ok:true,scope,summary:s,records,physicalCompletenessCertified:false};
+ }catch(e){return{ok:false,errors:[txt(e.message||e)]};}
+}
+function mount(panel,d,scope){
+ const C=W.LubricaStructureContext,esc=C.esc,section=document.createElement('details');section.className='recovery-analogs';section.dataset.completeness='1';section.innerHTML='<summary>Контроль полноты конструкции и карты</summary><p class="r5-note">Найти неполные схемы, нерешённые ТМЦ, проблемы связей и норм. Наличие точек не означает, что вся машина проработана. Проверка не изменяет базу.</p><button class="btn secondary" type="button" data-cv-analyze>Проверить выбранную ветку</button><div data-cv-report role="status"></div>';
+ const host=section.querySelector('[data-cv-report]'),btn=section.querySelector('[data-cv-analyze]');btn.onclick=()=>{btn.disabled=true;host.textContent='Анализ структуры...';try{const p=inspect(d,scope);if(!p.ok){host.textContent=p.errors.join('; ');return;}const s=p.summary;host.innerHTML='<div class="recovery-metrics">'+[['Машин',s.machines],['С выявленными пробелами',s.withDetectedGaps],['Без прямых точек',s.withoutDirectPoints],['Точек в ветке',s.points]].map(([k,v])=>'<div><small>'+esc(k)+'</small><b>'+esc(v)+'</b></div>').join('')+'</div><p>Без выявленных пробелов: '+s.withoutDetectedGaps+'. Это не подтверждение полной физической схемы.'+(s.unattached?' Записей без оборудования: '+s.unattached+'.':'')+'</p><div class="recovery-toolbar"><input data-cv-search placeholder="Позиция / ТМЦ / вопрос"><select data-cv-kind><option value="">Все замечания ('+p.records.length+')</option>'+Object.entries(labels).map(([k,v])=>'<option value="'+k+'">'+esc(v)+' ('+s.counts[k]+')</option>').join('')+'</select></div><div class="recovery-list" data-cv-list></div><button type="button" class="btn ghost" data-cv-more>Показать ещё</button>';const q=host.querySelector('[data-cv-search]'),k=host.querySelector('[data-cv-kind]'),list=host.querySelector('[data-cv-list]'),more=host.querySelector('[data-cv-more]');let limit=30;function render(){const term=norm(q.value),rows=p.records.filter(r=>(!k.value||r.kind===k.value)&&(!term||norm([r.code,r.equipmentName,r.label,r.detail].join(' ')).includes(term)));list.innerHTML='<small>Показано '+Math.min(rows.length,limit)+' из '+rows.length+'</small>'+rows.slice(0,limit).map((r,i)=>'<article><div><b>'+esc(r.code)+' · '+esc(r.label)+'</b><small>'+esc(r.equipmentName)+' · '+esc(labels[r.kind])+'</small><small>'+esc(r.detail)+'</small></div><button class="mini-btn" data-cv-open="'+i+'">Открыть</button></article>').join('');more.hidden=rows.length<=limit;list.querySelectorAll('[data-cv-open]').forEach(b=>b.onclick=()=>{const r=rows[Number(b.dataset.cvOpen)];W.LubricaStructure.selectEntity(r.entity,r.id);});}q.oninput=k.onchange=()=>{limit=30;render();};more.onclick=()=>{limit+=30;render();};render();}catch(e){host.textContent=e.message;}finally{btn.disabled=false;}};panel.append(section);
+}
+W.LubricaStructureCompleteness=Object.freeze({inspect,mount,labels});
+})(window);

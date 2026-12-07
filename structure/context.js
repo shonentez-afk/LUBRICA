@@ -6,7 +6,7 @@ C.selected=C.selected||{type:'project',id:null};
 C.expandedKeys=C.expandedKeys||new Set();
 C.labels={plant:'Завод',line:'Линия',area:'Участок',equipment:'Оборудование',component:'ТМЦ / агрегат',node:'Узел',lubricationPoint:'Точка смазки',task:'Мероприятие'};
 C.icons={plant:'▰',line:'▰',area:'▤',equipment:'▣',component:'◈',node:'◇',lubricationPoint:'●',task:'✓'};
-C.categoryLabels={bearing:'Подшипник качения',linear_bearing:'Линейный подшипник / направляющая качения',chain:'Цепь / шарнир цепи',gearbox_oil:'Редуктор',coupling:'Муфта',open_gear:'Открытая зубчатая передача',guide:'Направляющая',joint:'Шарнир',bushing:'Втулка',screw:'Винтовая передача',ball_screw:'ШВП / шарико-винтовая передача',rope:'Канат',oil_system:'Масляная система',central_point:'Точка подачи централизованной системы',other:'Прочая точка смазки'};
+C.categoryLabels={bearing:'Подшипник качения',linear_bearing:'Линейный подшипник / направляющая качения',chain:'Цепь / шарнир цепи',gearbox_oil:'Редуктор',coupling:'Муфта',open_gear:'Открытая зубчатая передача',guide:'Направляющая',joint:'Шарнир',bushing:'Втулка',screw:'Винтовая передача',ball_screw:'ШВП / шарико-винтовая передача',rope:'Канат',oil_system:'Масляная система',central_point:'Точка подачи централизованной системы',automatic_lubricator:'Одноточечный автоматический лубрикатор',other:'Прочая точка смазки'};
 C.esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 C.db=()=>Core?.State?.getDatabase();
 C.byId=(items,id)=>(items||[]).find(x=>x.id===id);
@@ -56,6 +56,7 @@ C.activityTypesByCategory=Object.freeze({
   rope:['lubricant_apply','state_inspection'],
   oil_system:['oil_level_check','oil_topup','oil_change','oil_filter','oil_sample'],
   central_point:['lubricant_supply_check','condition_check'],
+  automatic_lubricator:['lubrication_service','condition_check'],
   other:['lubrication_service','inspection','condition_check','custom']
 });
 C.activityOptions=category=>(C.activityTypesByCategory[category]||C.activityTypesByCategory.other).map(type=>({type,...C.activityCatalog[type]}));
@@ -70,7 +71,9 @@ C.activityTypeForLabel=label=>{
     'замена/фильтрация':'filter_service',
     'осмотр':'inspection',
     'замена':'replacement',
-    'смазочное обслуживание':'lubrication_service'
+    'смазочное обслуживание':'lubrication_service',
+    'замена автоматического лубрикатора':'lubrication_service',
+    'контроль автоматического лубрикатора':'condition_check'
   };
   if(aliases[normalized])return aliases[normalized];
   const found=Object.entries(C.activityCatalog).find(([type,x])=>type!=='custom'&&x.label.toLowerCase()===normalized);

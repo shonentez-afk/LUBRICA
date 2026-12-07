@@ -125,8 +125,8 @@ function preview(db,equipmentId,payload){
  if(!selectedCount)warnings.push('Можно сохранить инженерный черновик без точек и мероприятий');
  return {allowed:errors.length===0,errors,warnings,selectedCount,status:selectedCount?'VERIFIED_POSITIONS':'SURVEY_ONLY'};
 }
-function commit(equipmentId,payload){
- const current=Core?.State?.getDatabase?.();if(!current)return {ok:false,errors:['База не загружена']};
+function prepare(current,equipmentId,payload){
+ if(!current)return {ok:false,errors:['База не загружена']};
  const check=preview(current,equipmentId,payload);
  if(!check.allowed)return {ok:false,...check};
  const db=Core?.DatabaseSchema?.clone?.(current)||JSON.parse(JSON.stringify(current));
@@ -169,9 +169,13 @@ function commit(equipmentId,payload){
     sourceReference:root.sawCutSurvey.sourceReference,physicalAccessConfirmed:true,
     linearOemConfirmed:p.oemConfirmed===true};}
  }
- Core.State.setDatabase(Core?.Database?.normalize?.(db)||db);
- return {ok:true,status:check.status,createdPointIds:Array.from(new Set(generated)),selectedCount:check.selectedCount};
+ return {ok:true,status:check.status,createdPointIds:Array.from(new Set(generated)),selectedCount:check.selectedCount,database:db};
 }
+function commit(equipmentId,payload){
+ const prepared=prepare(Core?.State?.getDatabase?.(),equipmentId,payload);if(!prepared.ok)return prepared;
+ const {database,...result}=prepared;Core.State.setDatabase(Core.Database?.normalize?.(database)||database);return result;
+}
+
 function open(equipmentId){
  const database=Core?.State?.getDatabase?.(),ev=inventory(database,equipmentId),dlg=document.getElementById('structureDialog');
  if(!ev||!dlg){global.LubricaApp?.showToast?.('Машина не найдена или исключена','warn');return}
@@ -248,5 +252,5 @@ function open(equipmentId){
  }
  dlg.showModal();
 }
-API.isSaw=isSaw;API.inventory=inventory;API.preview=preview;API.commit=commit;API.open=open;
+API.isSaw=isSaw;API.inventory=inventory;API.preview=preview;API.commit=commit;API.prepare=prepare;API.open=open;
 })(window);

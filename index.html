@@ -47,7 +47,7 @@
       <section class="module-page structure-page">
         <div class="module-header structure-header">
           <div><span class="eyebrow">СТРУКТУРА ПРОЕКТА</span><h1>Структура оборудования</h1><p>Ручное создание завода, линии, участка, оборудования, узла, точки смазки и мероприятия.</p></div>
-          <div class="route-actions"><button class="btn ghost" id="importResultsBtn">Результаты импорта</button><button class="btn secondary" id="structureEditBtn">Изменить</button><button class="btn secondary" id="addPlantBtn">＋ Завод</button><button class="btn primary" id="structureAddBtn">＋ Добавить дочерний</button></div>
+          <div class="route-actions"><button class="btn ghost" id="importResultsBtn">Результаты импорта</button><button class="btn primary" id="structureRecoveryBtn">Подготовить карту</button><button class="btn secondary" id="plantStructureBtn">Разбор ТМЦ</button><button class="btn secondary" id="structureEditBtn">Изменить</button><button class="btn secondary" id="addPlantBtn">＋ Завод</button><button class="btn primary" id="structureAddBtn">＋ Добавить дочерний</button></div>
         </div>
         <div class="structure-summary" id="structureSummary"></div>
         <div class="structure-layout">
@@ -100,7 +100,7 @@
               <button class="btn ghost compact-reset" id="clearScopeBtn" title="Сбросить выбор линии и участка">Все</button>
               <button class="btn ghost" id="openStructureBtn">Структура</button>
               <button class="btn ghost" id="columnsBtn">Колонки</button>
-              <button class="btn secondary" id="bulkBtn">Групповое изменение</button>
+              <button class="btn secondary" id="plantCalculateBtn" title="Заполнить нормы по подтверждённым данным">Заполнить нормы</button><button class="btn secondary" id="bulkBtn">Групповое изменение</button>
               <button class="btn primary" id="addPointBtn">＋ Точка смазки</button>
             </div>
           </div>
@@ -241,6 +241,8 @@
   <dialog id="systemDialog" class="system-dialog"></dialog>
   <dialog id="actionDialog"></dialog>
   <dialog id="routeExecutionDialog" class="route-execution-dialog"></dialog>
+  <dialog id="structureRecoveryDialog" class="route-execution-dialog" aria-label="Подготовка фактической конструкции"></dialog>
+  <dialog id="plantCompletionDialog" class="route-execution-dialog plant-completion-dialog" aria-labelledby="plantCompletionTitle"></dialog>
   <dialog id="routePlanningDialog" class="route-planning-dialog"></dialog>
   <dialog id="structureDialog" class="structure-dialog"></dialog>
   <dialog id="analogDialog" class="analog-dialog"></dialog>
@@ -277,6 +279,7 @@
   <script src="./components/registry.js"></script>
   <script src="./components/category-schemas.js"></script>
   <script src="./components/starter-adapter.js"></script>
+  <script src="./components/automatic-lubricator-data.js"></script>
   <script src="./components/matcher.js"></script>
   <script src="./components/binding.js"></script>
   <script src="./components/bearing-adapter.js"></script>
@@ -302,6 +305,8 @@
   <script src="./structure/point-wizard.js"></script>
   <script src="./structure/detail-ui.js"></script>
   <script src="./structure/structure.js"></script>
+  <script src="./structure/recovery.js"></script>
+  <script src="./structure/recovery-ui.js"></script>
   <script src="./import/import-engine.js"></script>
   <script src="./import/import-results.js"></script>
   <script src="./import/lubrication-domain-cleanup.js"></script>
@@ -328,6 +333,8 @@
   <script src="./checklist/checklist-engine.js"></script>
   <script src="./routes/route-preparation.js"></script>
   <script src="./routes/route-planning.js"></script>
+  <script src="./routes/route-complex-cadence.js"></script>
+  <script src="./routes/route-complex-cadence-ui.js"></script>
   <script src="./routes/route-workload-ui.js"></script>
   <script src="./routes/route-planning-ui.js"></script>
   <script src="./routes/route-plan-fact.js"></script>
@@ -340,6 +347,23 @@
   <script src="./qa/qa-engine.js"></script>
   <script src="./qa/qa-ui.js"></script>
   <script src="./qa/task-readiness-ui.js"></script>
+  <script src="./qa/plant-completion.js"></script>
+  <script src="./qa/plant-batch.js"></script>
+  <script src="./qa/plant-special.js"></script>
+  <script src="./structure/special-recovery.js"></script>
+  <script src="./structure/special-recovery-ui.js"></script>
+  <script src="./structure/completeness.js"></script>
+  <script src="./structure/tmc-recovery.js"></script>
+  <script src="./structure/tmc-recovery-ui.js"></script>
+  <script src="./structure/workflow.js"></script>
+  <script src="./structure/workflow-ui.js"></script>
+  <script src="./qa/plant-special-ui.js"></script>
+  <script src="./qa/plant-acceptance.js"></script>
+  <script src="./qa/plant-acceptance-ui.js"></script>
+  <script src="./qa/plant-batch-ui.js"></script>
+  <script src="./qa/plant-route-bridge.js"></script>
+  <script src="./qa/plant-route-bridge-ui.js"></script>
+  <script src="./qa/plant-completion-ui.js"></script>
   <script src="./ui/view-router.js"></script>
   <script src="./routes/route-compact-ui.js"></script>
   <script src="./routes/route-automation-ui.js"></script>

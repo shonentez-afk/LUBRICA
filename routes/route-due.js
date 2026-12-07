@@ -48,15 +48,20 @@
    return fail('METER_ROLLBACK','Сброс/замена общего счётчика требуют отдельного согласования');
   }
   const next={key,readingHours:reading,readingDate:date,hoursPerDay:rate??old?.hoursPerDay??0};
-  if(!fact&&JSON.stringify(old)!==JSON.stringify(next)&&arr(d.tasks).some(t=>t.routeDue?.meterKey===key&&runningTask(d,t.id)))return fail('RUNNING','Счётчик используется в открытом выполнении');
+  if(!fact&&JSON.stringify(old)!==JSON.stringify(next)&&arr(d.tasks).some(t=>(t.routeDue?.meterKey===key||t.r9ComplexBasis?.runtime_hours?.meterKey===key)&&runningTask(d,t.id)))return fail('RUNNING','Счётчик используется в открытом выполнении');
   d.routeMeters=arr(d.routeMeters).filter(x=>x.key!==key).concat(next);
   // Preserve per-task threshold and basis identity. Mirror only for presentation/export.
   for(const t of arr(d.tasks))if(t.routeDue?.meterKey===key&&!runningTask(d,t.id))Object.assign(t.routeDue,{readingHours:next.readingHours,readingDate:next.readingDate,hoursPerDay:next.hoursPerDay});
   return{ok:true};
  }
  function sourceMatches(key,equipmentId){if(!key||!equipmentId)return false;try{const a=JSON.parse(key);return Array.isArray(a)&&a.length===2&&a[0]===String(equipmentId)&&typeof a[1]==='string'&&!!a[1].trim()&&meterKey(a[0],a[1])===key}catch{return false}}
- function parseBasis(t,d,index,{allowUnbound=false}={}){
-  const s=spec(t),key=signature(t,d,index),b=t.routeDue||{};
+ function parseBasis(t,d,index,{allowUnbound=false,legacyComplexFact=false}={}){
+  let s=spec(t),key=signature(t,d,index);const b=t.routeDue||{};
+  if(legacyComplexFact&&global.LubricaRouteAutoGrouping?.complexCadence?.(t)&&b.key!==key){
+   const c=context(t,d,index),A=global.LubricaRouteAutoGrouping,service=A.serviceFor(t,c?.lp),old=A.simpleScheduleFor(t);
+   if(service.ok&&old.ok&&c?.lp?.id){s=old;key=JSON.stringify([String(c.lp.id),service.key,old.key]);}
+  }
+  if(s?.kind==='complex')return global.LubricaComplexCadence?.executionBasis?.(t,context(t,d,index),d)||fail('COMPLEX_BASIS_REQUIRED','Complex cadence module missing');
   if(!s?.ok||!key||b.key!==key)return fail('TASK_DUE_MISSING','Укажите основание следующего срока для актуального мероприятия');
   if(s.kind==='runtime_hours'&&b.planningMode==='calendar_runtime'){
    const date=day(b.nextDate),rate=num(b.maxHoursPerDay),days=num(b.cycleDays);
@@ -83,6 +88,7 @@
  function runningTask(d,id){return global.LubricaRouteAutoGrouping.runningTask(d,id)}
  function writeBasis(t,b,d,index,{initialOnly=false,replaceSource=false}={}){
   const id=str(t?.id),key=t&&signature(t,d,index),old=t&&parseBasis(t,d,index),s=t&&spec(t);
+  if(s?.kind==='complex')return fail('COMPLEX_BASIS_REQUIRED','Use the complex deadline register to confirm the service anchor');
   if(!key||!s?.ok||b?.key!==key)return fail('STALE_BASIS','Изменилось мероприятие '+id+'; откройте настройки повторно');
   if(initialOnly&&old.ok)return{ok:true,changed:false};
   if(runningTask(d,id))return fail('RUNNING','Мероприятие '+id+' уже выполняется');
@@ -143,6 +149,7 @@
   if(!d)return fail('DATABASE_MISSING','База недоступна');
   const work=copy(d),r=arr(work.routes).find(x=>String(x.id)===String(routeId)),ix=engine().contextIndex(work),W=global.LubricaRouteWorkload;
   if(!typed(r)||r.status==='archived')return fail('ROUTE_NOT_AVAILABLE','Выберите текущий маршрут');
+  if(r.scheduleKey.startsWith('complex:'))return fail('COMPLEX_BASIS_REQUIRED','Используйте контроль сложных сроков');
   if(global.LubricaRouteAutoGrouping.routeLocked(work,r))return fail('ROUTE_LOCKED','Сначала завершите или снимите открытые задания');
   const date=day(input.date),mode=input.mode||'next',runtime=r.scheduleKey.startsWith('runtime_hours:'),calendar=runtime&&input.planningMode==='calendar_runtime',ppr=input.pprMode?input.pprMode==='ppr':W?.requiresPpr(r.id,work);
   if(!date||!['next','last'].includes(mode)||mode==='last'&&date>today())return fail('INITIAL_DATE','Укажите допустимую исходную дату');
@@ -185,6 +192,7 @@
   if(!typed(r)||r.status==='archived'||!equipmentId)return fail('METER_SCOPE','Выберите маршрут и оборудование');
   const date=day(input.readingDate),reading=num(input.readingHours),last=num(input.lastHours),rate=num(input.hoursPerDay),source=str(input.meterId)||'main',key=meterKey(equipmentId,source),explicit=!!str(input.meterId);
   if(input.confirmMeter!==true||!date||date>today()||reading==null||reading<0||str(input.hoursPerDay)&&rate==null||rate!=null&&(rate<0||rate>24))return fail('METER_INITIAL','Подтвердите общий счётчик, показание и дату');
+  if(r.scheduleKey.startsWith('complex:')){const linked=arr(r.taskIds).map(id=>ix.get(String(id))).filter(c=>String(c?.eq?.id)===String(equipmentId)&&c.task.r9ComplexBasis?.runtime_hours?.meterKey===key);if(!linked.length||!meterRecord(work,key)||input.replaceExisting)return fail('METER_SCOPE','Подтвердите ранее привязанный счётчик');const result=writeMeter(work,key,reading,date,rate);if(!result.ok)return result;if(linked.some(c=>!parseBasis(c.task,work,ix).ok))return fail('METER_INITIAL','Сверьте отсчёт сложных сроков');if(persist){global.LubricaCore.State.setDatabase(work);global.LubricaApp?.refreshFromCore?.()}return{ok:true,updated:linked.length,database:work,route:r,issues:[]};}
   const selected=new Set(arr(input.taskIds).map(String)),linked=[];
   if(explicit&&source!=='main'&&!selected.size&&arr(r.taskIds).filter(id=>String(ix.get(String(id))?.eq?.id)===String(equipmentId)).length!==1)return fail('METER_SCOPE','Для независимого счётчика отметьте его мероприятия');
   if(selected.size&&[...selected].some(id=>!arr(r.taskIds).map(String).includes(id)||String(ix.get(id)?.eq?.id)!==String(equipmentId)))return fail('METER_SCOPE','Выбранное мероприятие не относится к оборудованию маршрута');
@@ -222,6 +230,13 @@
    const technical=t&&spec(t);if(technical?.kind==='days'&&technical.value<14){issues.push({code:'PPR_CYCLE',taskId:id,message:'Интервал '+technical.value+' дн. несовместим с ППР каждые 14 дней'});continue}
    if(!b?.ok)continue;
    const phase=W?.nextPpr(route.lineId,today(),d);if(!phase){issues.push({code:'PPR_ANCHOR_REQUIRED',taskId:id,message:'Не задан ППР линии'});continue}
+   if(b.kind==='complex'){
+    const cap=b.dueDate||b.monitorDeadline||b.calendarDeadline;
+    // Missed technical limit remains overdue. On the actual PPR day allow
+    // recovery planning; workload requires a documented late assignment.
+    const recovery=b.actualDueDate&&b.actualDueDate<today()&&phase===today();
+    if(cap&&phase>cap&&!recovery)issues.push({code:'PPR_CYCLE',taskId:id,message:'Срок сложного регламента '+cap+' раньше ближайшего ППР '+phase+'. Уточните фактический доступ/график; технический срок не переносится.'});continue;
+   }
    if(b.kind==='runtime_hours')continue;
    if(b.kind==='days'&&b.interval<14){issues.push({code:'PPR_CYCLE',taskId:id,message:'Интервал '+b.interval+' дн. несовместим с ППР каждые 14 дней'});continue}
    let due=b.nextDate,phaseBasis={cycleAnchor:t.routeDue?.cycleAnchor||due,cycleTarget:t.routeDue?.cycleTarget||due};
@@ -236,6 +251,7 @@
  }
  function dueFor(t,d,index){
   const b=parseBasis(t,d,index);if(!b.ok)return b;
+  if(b.kind==='complex')return b;
   if(b.kind!=='runtime_hours')return{...b,dueDate:b.nextDate,basis:b.planningMode==='calendar_runtime'?'runtime_calendar':'task_calendar'};
   const left=b.nextHours-b.readingHours;
   if(left<=0)return{...b,dueDate:b.readingDate,basis:'meter_confirmed'};
@@ -252,12 +268,13 @@
    const due=dueFor(t,d,ix);
    if(!due.ok){warnings.push({code:due.code,taskId:id,routeId:route.id,message:id+': '+due.message});continue}
    if(reserved(d,id))continue;
+   if(due.kind==='complex'&&!due.dueDate){warnings.push({code:'COMPLEX_WAITING',taskId:id,routeId:route.id,message:id+': Ожидается фактический порог; сверьте счётчики'});continue;}
    if(!due.dueDate){warnings.push({code:'TASK_METER_WAITING',taskId:id,routeId:route.id,message:id+': ещё '+due.remainingHours+' ч; нет прогноза, ожидаются показания счётчика'});continue}
    const earliest=global.LubricaRouteAutomation?.earlyDate(t,d,due.dueDate,ix)||due.dueDate;
    if(due.dueDate>end&&earliest>end)continue;
    const date=due.dueDate<start?start:due.dueDate;
    if(!group.has(date))group.set(date,[]);
-   group.get(date).push({taskId:id,key:due.key,kind:due.kind,basis:due.basis,dueDate:due.dueDate,...(earliest<due.dueDate?{earliestDate:earliest}:{}),nextHours:due.nextHours??null,interval:due.interval,...(due.meterKey?{meterKey:due.meterKey}:{}),...(due.planningMode?{planningMode:due.planningMode,technicalHours:due.technicalHours,maxHoursPerDay:due.maxHoursPerDay}:{}),forecast:due.basis==='meter_forecast'});
+   group.get(date).push({taskId:id,key:due.key,kind:due.kind,basis:due.basis,dueDate:due.dueDate,...(earliest<due.dueDate?{earliestDate:earliest}:{}),nextHours:due.nextHours??null,interval:due.interval,...(due.kind==='complex'?{complexOccurrence:due.complexOccurrence,complexCounters:due.complexCounters,complexCalendarLimits:due.complexCalendarLimits}:{}),...(due.meterKey?{meterKey:due.meterKey}:{}),...(due.planningMode?{planningMode:due.planningMode,technicalHours:due.technicalHours,maxHoursPerDay:due.maxHoursPerDay}:{}),forecast:due.basis==='meter_forecast'});
   }
   const groups=[...group].sort((a,b)=>a[0].localeCompare(b[0])).map(([date,entries])=>({date,entries,taskIds:entries.map(x=>x.taskId)}));return{groups:global.LubricaRouteAutomation?.partition(route,groups,d,ix)||groups,warnings};
  }
@@ -293,6 +310,7 @@
   const startEntries=[];
   for(const id of selected.taskIds){
    const e=byId.get(id),t=ix.get(id)?.task,b=t&&parseBasis(t,d,ix);
+   if(e?.kind==='complex'){const gate=global.LubricaComplexCadence?.startEntry?.(t,ix.get(id),d,e,date,{checkDate});if(!gate?.ok)return gate||fail('COMPLEX_BASIS_REQUIRED','Complex service module missing');startEntries.push(gate.entry);continue;}
    if(!e||!b?.ok||e.key!==b.key||e.kind!==b.kind||e.interval!==b.interval||e.planningMode!==b.planningMode||e.maxHoursPerDay!==b.maxHoursPerDay||e.meterKey!==b.meterKey)return fail('TASK_BASIS_CHANGED',id+': основание срока изменилось');
    if(b.kind==='runtime_hours'){
     if(e.nextHours!==b.nextHours)return fail('TASK_BASIS_CHANGED',id+': изменился порог наработки');
@@ -315,7 +333,8 @@
   for(const e of run.dueEntries){
    const id=String(e.taskId),r=run.taskResults?.[id];
    if(!r?.done||r.resultStatus!=='completed')continue;
-   const t=ix.get(id)?.task,b=t&&parseBasis(t,d,ix,{allowUnbound:run.status==='in_progress'&&e.kind==='runtime_hours'&&!e.meterKey});
+   const t=ix.get(id)?.task;if(e.kind==='complex'){const gate=global.LubricaComplexCadence?.factBasis?.(t,ix.get(id),d,run,e,r);if(!gate?.ok)missing.push(id+': '+(gate?.message||'Complex service fact unavailable'));continue;}
+   const b=t&&parseBasis(t,d,ix,{allowUnbound:run.status==='in_progress'&&e.kind==='runtime_hours'&&!e.meterKey,legacyComplexFact:run.status==='in_progress'});
    if(!b?.ok||b.key!==e.key||b.kind!==e.kind||b.interval!==e.interval||b.planningMode!==e.planningMode||b.maxHoursPerDay!==e.maxHoursPerDay||b.meterKey!==e.meterKey||(e.kind==='runtime_hours'?b.nextHours!==e.nextHours:b.nextDate!==e.dueDate)){missing.push(id+': основание изменилось во время выполнения');continue}
    if(e.kind==='runtime_hours'){
     const h=num(r.runtimeMeterHours);
@@ -348,7 +367,7 @@
  }
  function historyBasis(t,d,index){
   const id=String(t.id),key=signature(t,d,index);
-  if(!key)return null;
+  if(!key||spec(t)?.kind==='complex')return null;
   const runs=arr(d.checklistRuns).filter(r=>['completed','partial'].includes(r.status)&&day(r.date)&&r.date<=today()&&arr(r.dueEntries).some(e=>String(e.taskId)===id&&e.key===key)).sort((a,b)=>b.date.localeCompare(a.date)||str(b.completedAt).localeCompare(str(a.completedAt)));
   for(const r of runs){const result=r.executionFact?.tasks?.[id]||r.taskResults?.[id],e=arr(r.dueEntries).find(e=>String(e.taskId)===id&&e.key===key);if(!result?.done||result.resultStatus!=='completed')continue;
    const saved=r.executionFact?.nextBasisByTask?.[id],b=saved?.key===key?copy(saved):nextBasisFromFact(r,e,result,{},arr(d.routes).find(x=>x.id===r.routeId));if(!b||e.kind==='runtime_hours'&&!b.meterKey)continue;
@@ -358,10 +377,28 @@
  }
  function advanceCompleted(run,d){
   if(!run?.dueEntries?.length)return;
-  const ix=engine().contextIndex(d),route=arr(d.routes).find(r=>String(r.id)===String(run.routeId));
+  const ix=engine().contextIndex(d),route=arr(d.routes).find(r=>String(r.id)===String(run.routeId)),complexResults=new Map();
+  for(const e of run.dueEntries){const id=String(e.taskId),r=run.taskResults?.[id],t=ix.get(id)?.task;if(e.kind==='complex'&&t&&r?.done&&r.resultStatus==='completed'&&t.r9ComplexBasis?.lastFactId!==run.id)complexResults.set(id,global.LubricaComplexCadence?.factBasis?.(t,ix.get(id),d,run,e,r));}
   for(const e of run.dueEntries){
    const id=String(e.taskId),r=run.taskResults?.[id],t=ix.get(id)?.task;
    if(!t||!r?.done||r.resultStatus!=='completed'||t.routeDue?.lastRunId===run.id)continue;
+   if(e.kind==='complex'){
+    if(t.r9ComplexBasis?.lastFactId===run.id)continue;
+    const result=complexResults.get(id);
+    if(!result?.ok){if(run.executionFact){run.executionFact.complexRecheckByTask=run.executionFact.complexRecheckByTask||{};run.executionFact.complexRecheckByTask[id]={reason:result?.code||'COMPLEX_FACT_STALE',serviceDate:run.date};}continue;}
+    t.r9ComplexBasis=result.basis;
+    const h=result.basis.runtime_hours;if(h?.meterKey)writeMeter(d,h.meterKey,h.anchorReading,run.date,null,{fact:true});
+    if(run.executionFact){run.executionFact.complexNextBasisByTask=run.executionFact.complexNextBasisByTask||{};run.executionFact.complexNextBasisByTask[id]=copy(result.basis);}
+    continue;
+   }
+   // A historical job may have been started before R9.6 discovered a hidden
+   // compound rule. Keep the actual service fact, do not advance a false cadence.
+   if(global.LubricaRouteAutoGrouping?.complexCadence?.(t)){
+    if(run.executionFact?.complexRecheckByTask?.[id])continue;
+    if(run.executionFact){run.executionFact.complexRecheckByTask=run.executionFact.complexRecheckByTask||{};run.executionFact.complexRecheckByTask[id]={reason:'INTERVAL_COMPLEX',serviceDate:run.date,actualHours:e.kind==='runtime_hours'?num(r.runtimeMeterHours):null,oldKey:e.key};}
+    if(e.kind==='runtime_hours'&&e.meterKey&&num(r.runtimeMeterHours)!=null)writeMeter(d,e.meterKey,num(r.runtimeMeterHours),run.date,null,{fact:true});
+    continue;
+   }
    const b=nextBasisFromFact(run,e,r,t.routeDue,route);if(!b)continue;
    t.routeDue=b;
    if(e.kind==='runtime_hours'&&b.meterKey)writeMeter(d,b.meterKey,b.readingHours,run.date,null,{fact:true});
