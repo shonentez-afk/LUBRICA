@@ -39,6 +39,8 @@ on:
       - 'qa/plant-completion-ui.js'
       - 'ui/checks-settings.js'
       - 'ui/user-guide.js'
+      - 'materials/library-ui.js'
+      - 'test/test_r9_8_labels_browser.py'
       - 'tools/build_r9_clean_package.py'
       - 'data/demo-data.js'
       - 'manifest.json'
@@ -125,6 +127,7 @@ jobs:
           python test/test_r9_5_tmc_browser.py
           python test/test_r9_6_workflow_browser.py
           python test/test_r9_7_physical_browser.py
+          python test/test_r9_8_labels_browser.py
       - name: Real extracted clean ZIP smoke test
         run: |
           # Regression tests can generate tracked reports; never package their working tree.
@@ -151,5 +154,6 @@ jobs:
             test-artifacts/r9-5-tmc/*.png
             test-artifacts/r9-6-workflow/*.png
             test-artifacts/r9-7-physical/*.png
+            test-artifacts/r9-8-labels/*.png
           if-no-files-found: warn
           retention-days: 30

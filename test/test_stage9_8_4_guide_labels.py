@@ -4,7 +4,7 @@ g=(r/'ui/user-guide.js').read_text(encoding='utf-8')
 checks={
  'materials chapter':'Материалы, маркировка, инструменты и этикетки' in g,
  'symbol explained':'символ' in g.lower() and 'маркиров' in g.lower(),
- 'material label explained':'60×30' in g and 'этикет' in g.lower(),
+ 'material label explained':all(x in g for x in ('60×30','80×50','100×70','Если формат мал, печать недоступна','SDS')),
  'tool inheritance explained':'наслед' in g.lower() and 'закрепл' in g.lower(),
  'tool label guard':'без закреплённого материала' in g,
  'materials view':'\"view\":\"materials\"' in g,
